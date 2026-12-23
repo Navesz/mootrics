@@ -20,3 +20,13 @@ jobs:
           git fetch origin mootrics-smoke
           test "$(git rev-list --count FETCH_HEAD)" = 1
           test "$(git ls-tree --name-only FETCH_HEAD | grep -c '\.svg$')" = 16
+  # Started by hand after a release: the published tag, used the way a profile uses it.
+  released:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Navesz/mootrics@v1
+        with:
+          theme: observatory
+          panels: all
+          branch: mootrics-smoke-v1
