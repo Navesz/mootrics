@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { SITE, THEME_NAMES, fieldUrl, newFileUrl, panelsOf, parseOptions, snippet, workflow } from "../src/index.js";
 import { fetchPublicProfile } from "../src/public.js";
@@ -31,6 +31,20 @@ test("when somebody else is drawn, the images stay in the owner's repository and
 test("the README shows the block the playground writes", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   assert.equal(readme.split("```html\n")[1].split("\n```")[0], snippet("YOU", ["abduction"]));
+});
+
+test("every picture and every playground link in the README works", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const pictures = [...readme.matchAll(/"(docs\/img\/[^"]+)"/g)].map((m) => m[1]);
+  assert.ok(pictures.length > 30);
+  for (const file of pictures) assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), file);
+  const links = [...readme.matchAll(/<a href="([^"]+\?theme=[^"]+)">.*?theme-(\w+)-phone/g)];
+  assert.equal(links.length, 4);
+  for (const [, href, theme] of links) {
+    const look = parseOptions(Object.fromEntries(new URL(decode(href)).searchParams));
+    assert.equal(look.theme, theme);
+    assert.equal(decode(href), fieldUrl("", look), "spelled the way the playground spells it");
+  }
 });
 
 test("the playground's own address keeps what differs from the defaults", () => {

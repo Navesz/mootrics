@@ -64,11 +64,14 @@ It draws as soon as you commit the workflow, then once a day. The images live on
 
 ## Themes
 
-| `mars` with sheep | `arcade` with pigs |
-|---|---|
-| <picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-mars-light.svg"><img src="docs/img/theme-mars-dark.svg" alt="The Mars theme"></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-arcade-light.svg"><img src="docs/img/theme-arcade-dark.svg" alt="The Arcade theme"></picture> |
-| **`winter` with capybaras** | **`pocket` with cows** |
-| <picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-winter-light.svg"><img src="docs/img/theme-winter-dark.svg" alt="The Winter theme"></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-pocket-light.svg"><img src="docs/img/theme-pocket-dark.svg" alt="The Pocket theme"></picture> |
+Click one to open it in the playground.
+
+<p align="center">
+<a href="https://navesz.github.io/mootrics/?theme=mars&amp;animal=sheep"><picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-mars-phone-light.svg"><img src="docs/img/theme-mars-phone-dark.svg" width="410" alt="mars with sheep"></picture></a>
+<a href="https://navesz.github.io/mootrics/?theme=arcade&amp;animal=pig"><picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-arcade-phone-light.svg"><img src="docs/img/theme-arcade-phone-dark.svg" width="410" alt="arcade with pigs"></picture></a>
+<a href="https://navesz.github.io/mootrics/?theme=winter&amp;animal=capybara"><picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-winter-phone-light.svg"><img src="docs/img/theme-winter-phone-dark.svg" width="410" alt="winter with capybaras"></picture></a>
+<a href="https://navesz.github.io/mootrics/?theme=pocket"><picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-pocket-phone-light.svg"><img src="docs/img/theme-pocket-phone-dark.svg" width="410" alt="pocket with cows"></picture></a>
+</p>
 
 Any of these goes with any animal. The capybara does not mind being abducted.
 
