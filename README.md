@@ -124,6 +124,7 @@ Everything goes under `with:` in the workflow. All of it is optional.
 | `panels` | `abduction` | `abduction`, `rhythm`, `herd`, `stars`, or `all`. In the observatory: `stars`, `rhythm` or `herd`, starting from `stars` |
 | `title` | your login | Name on the scoreboard |
 | `headline` | | A sentence about you, on the `stars` image |
+| `subline` | your top languages | The small line under the headline, in the `observatory` |
 | `exclude` | | Repositories to leave out, comma separated |
 | `colors` | | Your own colours over the theme: `beam=#ff00aa, barn=#224488` |
 | `shading` | `even` | `even` gives each shade of green a quarter of your active days, so one huge day does not leave the rest of the field bare. `github` copies the shades on your profile |

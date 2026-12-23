@@ -10,7 +10,7 @@ const PANEL_NAMES = { abduction: "Abduction", rhythm: "Weeks", herd: "Languages"
 const params = new URLSearchParams(location.search);
 const state = {
   login: "", raw: sampleProfile(),
-  theme: "pasture", animal: "cow", panels: ["abduction"], herd: 7, speed: 1, title: "", headline: "",
+  theme: "pasture", animal: "cow", panels: ["abduction"], herd: 7, speed: 1, title: "", headline: "", subline: "",
   mode: matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark", phone: false,
 };
 /** What gets drawn: the images you picked that this theme has, or its main one. */
@@ -57,7 +57,7 @@ document.querySelector(".controls").addEventListener("input", (e) => {
 let urls = [];
 function draw() {
   const options = parseOptions({
-    theme: state.theme, animal: state.animal, panels: panels(), herd: state.herd, speed: state.speed, title: state.title, headline: state.headline,
+    theme: state.theme, animal: state.animal, panels: panels(), herd: state.herd, speed: state.speed, title: state.title, headline: state.headline, subline: state.subline,
   });
   const model = buildModel(state.raw);
   const old = urls;
@@ -92,6 +92,7 @@ function offer() {
   const animals = offered.includes("abduction");
   $("#animals").closest("fieldset").disabled = !animals;
   $("#herd").disabled = !animals;
+  $("#subline-row").hidden = animals || !drawn.includes("stars");
   $("#about").textContent = THEMES[state.theme].about;
 }
 
@@ -112,7 +113,7 @@ function workflow() {
   const offered = panelsOf(state.theme);
   if (panels().join() !== offered[0]) lines.push(`panels: ${panels().length === offered.length ? "all" : panels().join(", ")}`);
   for (const key of settings()) if (state[key] !== OPTIONS[key].default) lines.push(`${key}: ${state[key]}`);
-  for (const key of ["title", "headline"]) if (state[key].trim()) lines.push(`${key}: ${quote(state[key].trim())}`);
+  for (const key of ["title", "headline", "subline"]) if (state[key].trim()) lines.push(`${key}: ${quote(state[key].trim())}`);
   const inputs = lines.length ? `\n        with:\n${lines.map((l) => `          ${l}`).join("\n")}` : "";
   return `name: mootrics
 on:

@@ -67,6 +67,13 @@ test("hostile or unusual names cannot break the image", () => {
   }
 });
 
+test("the observatory shows your own line instead of the languages when you write one", () => {
+  const hero = (subline) => renderAll(sampleProfile(), { theme: "observatory", subline })["stars-dark.svg"];
+  assert.ok(hero("a bias for shipping & cows").includes(">a bias for shipping &amp; cows<"));
+  assert.ok(hero("").includes(">TypeScript \u00b7 "));
+  assertHealthy(hero("w".repeat(300)), "a very long line");
+});
+
 test("the same data always draws the same image", () => {
   const now = Date.UTC(2026, 11, 20);
   assert.deepEqual(everyLook(sampleProfile(), {}, { now }), everyLook(sampleProfile(), {}, { now }));

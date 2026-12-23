@@ -19,6 +19,7 @@ export const OPTIONS = {
   shading: { type: "choice", values: ["even", "github"], default: "even", about: "even ranks your active days so one huge day does not leave the field bare; github copies the site's shades." },
   title: { type: "text", default: "", about: "Name on the scoreboard. Defaults to the login." },
   headline: { type: "text", default: "", about: "One sentence about you, shown on the stars panel." },
+  subline: { type: "text", default: "", about: "The small line under the headline in the observatory. Defaults to your top languages." },
   exclude: { type: "names", default: [], about: "Repositories to leave out, comma separated." },
   colors: { type: "colors", default: {}, about: "Your own colours over the theme, such as beam=#ff00aa, barn=#224488." },
 };

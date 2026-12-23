@@ -107,7 +107,8 @@ function renderHero({ theme: t, model, options, layout }) {
   let word = title;
   while (width(word) * size > room && [...word].length > 1) word = `${[...word.replace(/\u2026$/, "")].slice(0, -1).join("").trimEnd()}\u2026`;
   const base = (phone ? 60 : 72) + size * 0.84;
-  const stack = clip(model.languages.filter((l) => l.name !== "Other").slice(0, 5).map((l) => l.name).join(" \u00b7 "), room / 12.5, MONO_FONT);
+  const languages = model.languages.filter((l) => l.name !== "Other").slice(0, 5).map((l) => l.name).join(" \u00b7 ");
+  const stack = clip(options.subline || languages, room / 12.5, MONO_FONT);
   let y = base + 14;
   const words = [
     `<rect x="${left}" y="${phone ? 31 : 36}" width="3" height="12" fill="${t.accent}" class="blink"/>`,

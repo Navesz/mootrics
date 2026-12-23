@@ -41,6 +41,10 @@ inputs:
     description: "One sentence about you, shown on the stars panel."
     required: false
     default: ""
+  subline:
+    description: "The small line under the headline in the observatory. Defaults to your top languages."
+    required: false
+    default: ""
   exclude:
     description: "Repositories to leave out, comma separated."
     required: false
