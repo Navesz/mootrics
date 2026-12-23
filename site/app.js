@@ -2,7 +2,10 @@ import { PANELS, THEMES, buildModel, fieldUrl, newFileUrl, panelsOf, parseOption
 import { fetchPublicProfile } from "./src/public.js";
 import { ANIMALS, ANIMAL_BOX } from "./src/sprites.js";
 import { pixelText, sprite, textWidth } from "./src/pixel.js";
-import { contrast } from "./src/util.js";
+import { resolveTheme } from "./src/themes.js";
+import { still } from "./src/share.js";
+import { contrast, thousands } from "./src/util.js";
+import { download, paintCard, rasterize, send } from "./picture.js";
 
 const $ = (s) => document.querySelector(s);
 const PANEL_NAMES = { abduction: "Abduction", rhythm: "Weeks", herd: "Languages", stars: "Repositories" };
@@ -62,11 +65,12 @@ document.querySelector(".controls").addEventListener("input", (e) => {
 });
 
 // --- drawing ----------------------------------------------------------------
+const settings = () => parseOptions({
+  theme: state.theme, animal: state.animal, panels: panels(), herd: state.herd, speed: state.speed, title: state.title, headline: state.headline, subline: state.subline,
+});
 let urls = [];
 function draw() {
-  const options = parseOptions({
-    theme: state.theme, animal: state.animal, panels: panels(), herd: state.herd, speed: state.speed, title: state.title, headline: state.headline, subline: state.subline,
-  });
+  const options = settings();
   const model = buildModel(state.raw);
   const old = urls;
   urls = [];
@@ -148,6 +152,33 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     setTimeout(() => { button.textContent = "Copy"; }, 1800);
   });
 }
+
+// --- passing it on ------------------------------------------------------------
+/** Runs what a button promises and says how it went on the button itself. */
+function act(button, work, sorry) {
+  const label = button.textContent;
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      const done = await work();
+      if (done) button.textContent = done;
+    } catch { say(sorry, true); }
+    button.disabled = false;
+    setTimeout(() => { button.textContent = label; }, 1800);
+  });
+}
+act($("#copy-link"), () => send({ url: location.href }), "This browser does not let a page copy. The address bar has the same link.");
+/** Always the wide drawing, which a phone's own is too narrow for, with every image that is on screen. */
+act($("#save-picture"), async () => {
+  const options = settings();
+  const model = buildModel(state.raw);
+  const pictures = await Promise.all(options.panels.map((name) => rasterize(still(renderPanel(name, model, options, { mode: state.mode })))));
+  const t = resolveTheme(state.theme, state.mode);
+  const line = `${thousands(model.total)} contributions in a year`;
+  download(await paintCard({ theme: t, title: model.login, line, call: "See your own field at" }, pictures), `mootrics-${state.login || "sample"}.png`);
+  return "Saved";
+}, "The picture could not be made. A screenshot works too.");
+
 $("#new-file").addEventListener("click", (e) => {
   if (state.login && !state.guest) return;
   e.preventDefault();

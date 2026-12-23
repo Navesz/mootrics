@@ -9,6 +9,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { renderAll, sampleProfile } from "../src/index.js";
 import { textWidth } from "../src/pixel.js";
+import { still } from "../src/share.js";
 import { capitals } from "../src/util.js";
 
 const playwright = createRequire(import.meta.url)("playwright"); // require() also honours NODE_PATH
@@ -38,9 +39,8 @@ after(async () => {
 const uri = (svg) => `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
 /** The still a person with reduced motion sees. Playwright cannot ask for it inside an <img>, so the rule is applied for good. */
 function freeze(svg) {
-  const still = svg.replace("@media (prefers-reduced-motion:reduce){*{animation:none!important}}", "*{animation:none!important}");
-  assert.notEqual(still, svg, "the reduced-motion rule is missing");
-  return still;
+  assert.notEqual(still(svg), svg, "the reduced-motion rule is missing");
+  return still(svg);
 }
 
 /** Shows an image the way GitHub does, through <img>, and photographs it. A broken one never decodes. */

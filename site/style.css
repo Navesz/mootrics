@@ -26,6 +26,9 @@ button:hover { filter: brightness(1.12); }
 #preview.busy { opacity: .45; }
 #preview.phone { max-width: 390px; margin-inline: auto; }
 #preview img { width: 100%; height: auto; display: block; }
+.hand { margin-top: 12px; }
+button.quiet { min-height: 44px; padding: 0 18px; border: 2px solid var(--line); background: none; color: var(--text); font-size: 15px; }
+button.quiet:hover { border-color: var(--muted); filter: none; }
 .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 40px; margin: 34px 0 60px; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 9px; font-weight: 600; font-size: 15px; }
