@@ -45,18 +45,20 @@ jobs:
           animal: cow
 ```
 
-**2.** Paste this in your README, with your username in place of both `YOU`s in each address:
+**2.** Paste this in your README, with your username in place of every `YOU`:
 
 ```html
-<a href="https://github.com/Navesz/mootrics">
+<a href="https://navesz.github.io/mootrics/?u=YOU">
   <picture>
     <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/YOU/YOU/mootrics/abduction-phone-light.svg">
     <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/YOU/YOU/mootrics/abduction-phone-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/YOU/YOU/mootrics/abduction-light.svg">
-    <img src="https://raw.githubusercontent.com/YOU/YOU/mootrics/abduction-dark.svg" width="100%" alt="My contribution graph as a pasture, visited by a UFO">
+    <img src="https://raw.githubusercontent.com/YOU/YOU/mootrics/abduction-dark.svg" width="100%" alt="YOU's contribution graph as a pasture, visited by a UFO">
   </picture>
 </a>
 ```
+
+Whoever clicks the picture lands on your field in the playground, with a box to type their own name. Used another theme? The playground writes the link for it.
 
 It draws as soon as you commit the workflow, then once a day. The images live on a branch called `mootrics` that always holds a single commit, so your history does not fill up with "update stats".
 

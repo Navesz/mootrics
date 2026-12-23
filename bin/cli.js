@@ -43,7 +43,7 @@ async function main() {
   mkdirSync(out, { recursive: true });
   for (const [name, svg] of Object.entries(files)) writeFileSync(join(out, name), svg);
   console.log(`${Object.keys(files).length} images in ${out}\n`);
-  if (!demo) console.log(`${snippet(profile.login, options.panels)}\n`);
+  if (!demo) console.log(`${snippet(profile.login, options.panels, { look: options })}\n`);
 }
 
 main().catch((error) => {

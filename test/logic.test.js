@@ -146,7 +146,7 @@ test("the first frame is the poster, not a blank start", () => {
   assert.match(tl.css(), /\.k0\{transform:translate\(50px,0px\);opacity:1;animation:k0 10s linear -5s infinite\}/);
 });
 
-test("the README block covers phones and light mode, and links home", () => {
+test("the README block covers phones and light mode", () => {
   const html = snippet("octocat", ["abduction"]);
   for (const f of ["-phone-light", "-phone-dark", "-light", "-dark"]) assert.ok(html.includes(`octocat/octocat/mootrics/abduction${f}.svg`));
   assert.match(html, /alt="octocat's contribution graph/);

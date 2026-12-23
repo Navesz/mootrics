@@ -76,7 +76,7 @@ export async function run() {
   const server = process.env.GITHUB_SERVER_URL ?? "https://github.com";
   publish({ ...files, "README.md": `${SIGNATURE}(https://github.com/Navesz/mootrics). This branch is replaced on every run.\n` },
     { url: `${server}/${repository}.git`, branch, token, server });
-  const block = snippet(owner, options.panels, { branch, repo });
+  const block = snippet(owner, options.panels, { branch, repo, user: profile.login, look: options });
   console.log(`Drew ${Object.keys(files).length} images for ${profile.login} on the "${branch}" branch.`);
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### The cows are out\n\nPaste this in your README:\n\n\`\`\`html\n${block}\n\`\`\`\n`);
