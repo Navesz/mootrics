@@ -67,6 +67,38 @@ test("hostile or unusual names cannot break the image", () => {
   }
 });
 
+const NAMES = ["Łukasz Ørsted", "Владимир", "山田太郎", "محمد عبد الله", "დავით", "अमिताभ बच्चन", "\u{1F404}", "Владимир Smith"];
+
+test("a name is drawn whole or in another font, never with letters missing", () => {
+  const draw = (name) => everyLook({ ...sampleProfile(), name }, { title: name });
+  for (const name of NAMES) {
+    for (const [file, svg] of draw(name)) {
+      assertHealthy(svg, `${name}/${file}`);
+      assert.doesNotMatch(svg, / d=""/, `${name}/${file}: something was left undrawn`);
+    }
+  }
+  const pasture = (name) => Object.fromEntries(draw(name).filter(([file]) => /^pasture\/(stars|abduction)/.test(file)));
+  for (const [file, svg] of Object.entries(pasture("Владимир Smith"))) assert.ok(svg.includes(">ВЛАДИМИР SMITH</text>"), file);
+  // Everything but the accessible label, which keeps the name as it is written.
+  const art = (svg) => svg.slice(svg.indexOf("<defs>"));
+  const [stroked, plain] = [pasture("Łukasz Ørsted"), pasture("Lukasz Orsted")];
+  for (const file of Object.keys(plain)) assert.equal(art(stroked[file]), art(plain[file]), file);
+});
+
+test("a title with nothing to draw falls back to the login", () => {
+  const files = (title) => renderAll(sampleProfile(), { title, panels: "abduction" });
+  assert.deepEqual(files("\u200b\u0007"), files(""));
+});
+
+test("a shortened name keeps its ellipsis at the end, whichever way it is read", () => {
+  const name = "عبد الرحمن ".repeat(9).trim();
+  for (const [file, svg] of everyLook({ ...sampleProfile(), name }, { title: name })) {
+    const cut = svg.match(/<text [^>]*>[^<]*\u2026<\/text>/g) ?? [];
+    if (/stars|abduction/.test(file)) assert.equal(cut.length, 1, file);
+    for (const text of cut) assert.match(text, / direction="rtl" text-anchor="end"/, file);
+  }
+});
+
 test("the observatory shows your own line instead of the languages when you write one", () => {
   const hero = (subline) => renderAll(sampleProfile(), { theme: "observatory", subline })["stars-dark.svg"];
   assert.ok(hero("a bias for shipping & cows").includes(">a bias for shipping &amp; cows<"));

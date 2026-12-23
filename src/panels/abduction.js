@@ -1,8 +1,9 @@
-import { P, fitText, pixelText, rect, sprite, textWidth } from "../pixel.js";
+import { P, pixelText, rect, sprite, textWidth } from "../pixel.js";
 import {
   ANIMALS, ANIMAL_BOX, BARN, CHUTE, CLOUD, LIFE, MILL_BLADES, MILL_TOWER, SILO, TREE, UFO,
 } from "../sprites.js";
 import { Timeline } from "../timeline.js";
+import { nameplate, pickName } from "./chrome.js";
 import { clamp, dayLabel, esc, hashString, mix, monthTicks, mulberry32, round, thousands } from "../util.js";
 
 const CELL = 16;
@@ -293,17 +294,17 @@ export function renderAbduction({ theme: t, model, options, layout }) {
     .map(([x, y, i]) => `<g class="cloud cloud${i}">${sprite(CLOUD, { C: t.cloud, c: t.cloudShade }, { x, y })}</g>`).join("");
 
   // --- the scoreboard ----------------------------------------------------------
-  const title = options.title || model.login;
+  const title = pickName(options.title, model.login);
   const score = thousands(model.total);
   const pad = 14;
   let hud = `<rect width="${W}" height="${HUD}" fill="${t.ui}"/><rect y="${HUD - P}" width="${W}" height="${P}" fill="${t.uiLine}"/>`;
   if (phone) {
     const scoreW = textWidth(score) + 8 + textWidth("SCORE");
-    hud += pixelText(fitText(title, W - pad * 2 - scoreW - 20), pad, 10, { fill: t.accent });
+    hud += nameplate(title, pad, 10, { room: W - pad * 2 - scoreW - 20, fill: t.accent }).svg;
     hud += pixelText(score, W - pad, 10, { fill: t.text, anchor: "end" });
     hud += pixelText("SCORE", W - pad - textWidth(score) - 8, 10, { fill: t.muted, anchor: "end" });
   } else {
-    hud += pixelText(fitText(title, 300), pad, 10, { fill: t.accent });
+    hud += nameplate(title, pad, 10, { room: 300, fill: t.accent }).svg;
     const mid = textWidth("SCORE") + 10 + textWidth(score);
     hud += pixelText("SCORE", W / 2 - mid / 2, 10, { fill: t.muted });
     hud += pixelText(score, W / 2 + mid / 2, 10, { fill: t.text, anchor: "end" });

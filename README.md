@@ -122,7 +122,7 @@ Everything goes under `with:` in the workflow. All of it is optional.
 | `herd` | `7` | How many animals graze, one on each of your busiest days, 1 to 10 |
 | `speed` | `1` | From `0.5` (calm) to `2` (panic) |
 | `panels` | `abduction` | `abduction`, `rhythm`, `herd`, `stars`, or `all`. In the observatory: `stars`, `rhythm` or `herd`, starting from `stars` |
-| `title` | your login | Name on the scoreboard |
+| `title` | your login | Name on the scoreboard, in any alphabet. What the pixel font cannot spell is set in the reader's own font |
 | `headline` | | A sentence about you, on the `stars` image |
 | `subline` | your top languages | The small line under the headline, in the `observatory` |
 | `exclude` | | Repositories to leave out, comma separated |

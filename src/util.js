@@ -91,13 +91,28 @@ export function monthTicks(weeks, minGap = 3) {
 export function emWidth(text, { bold = false, mono = false } = {}) {
   let sum = 0;
   for (const ch of String(text)) {
-    if (/\p{Mark}/u.test(ch)) continue;
-    if (ch.codePointAt(0) >= 0x1100) sum += ch.codePointAt(0) > 0xffff ? 1.4 : 1.05;
+    if (/[\p{Mn}\p{Cf}]/u.test(ch)) continue;
+    // Indic scripts, Thai and Georgian run wider than Latin, and some of their vowels take room of their own.
+    if (/[\u0900-\u10ff]/.test(ch)) sum += 0.75 * (bold ? 1.16 : 1);
+    else if (ch.codePointAt(0) >= 0x1100) sum += ch.codePointAt(0) > 0xffff ? 1.4 : 1.05;
     else if (mono) sum += 0.61;
     else sum += (/[MW@%mw]/.test(ch) ? 0.92 : /[ilIjtf.,:;'|!()[\] ]/.test(ch) ? 0.34 : /\p{Lu}/u.test(ch) ? 0.68 : 0.56) * (bold ? 1.16 : 1);
   }
   return sum;
 }
+
+/** Capitals for display. Greek loses its accents, as Greek capitals do, and Georgian stays as it is because few fonts have its capitals. */
+export const capitals = (text) => String(text).replace(/\P{Script=Georgian}+/gu, (run) => run.toLocaleUpperCase("el"));
+
+/** Letters that join up, where any space added between them breaks the word. */
+export const isCursive = (text) => /[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Mongolian}]/u.test(text);
+
+/**
+ * Attributes that pin the left edge of a line to its x, whichever way it is read.
+ * Without them the ellipsis of a shortened Arabic name lands in front of it.
+ */
+export const reading = (text) =>
+  /^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(text) ? ' direction="rtl" text-anchor="end"' : "";
 
 /** Cuts with an ellipsis once the text is wider than `room` ems. */
 export function clip(text, room, font) {

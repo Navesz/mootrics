@@ -5,9 +5,9 @@ import { OPTIONS, PANELS, buildModel, parseOptions, sampleProfile, snippet } fro
 import { streaks } from "../src/model.js";
 import { pickDays } from "../src/panels/abduction.js";
 import { splitHerd } from "../src/panels/herd.js";
-import { fitText, textWidth, toPixelText } from "../src/pixel.js";
+import { _font, fitText, spells, textWidth, toPixelText } from "../src/pixel.js";
 import { THEMES, colorNames, resolveTheme } from "../src/themes.js";
-import { emWidth, wrap } from "../src/util.js";
+import { capitals, emWidth, wrap } from "../src/util.js";
 import { Timeline } from "../src/timeline.js";
 
 test("action.yml offers exactly the options the code reads", () => {
@@ -95,6 +95,31 @@ test("pixel text folds accents, drops the undrawable and fits its slot", () => {
   assert.equal(toPixelText("牛 cow 🐄"), "COW");
   assert.ok(textWidth(fitText("w".repeat(39), 200)) <= 200);
   assert.equal(fitText("whatthefuck.is-this", 130), "WHATTHEFUC\u2026");
+});
+
+test("the pixel font keeps every letter it can spell, and knows when it cannot", () => {
+  const same = {
+    "Łukasz Ørsted": "LUKASZ ORSTED", "Æther Đorđe": "AETHER DORDE", "Þóra Œuvre": "THORA OEUVRE", "Straße": "STRASSE",
+    "Ngô Đình Việt": "NGO DINH VIET", "Işık İnce": "ISIK INCE", "Seán O\u2019Brien \u2013 dev": "SEAN O'BRIEN - DEV", "\u{1d543}\u{1d556}\u{1d560}": "LEO",
+  };
+  for (const [name, drawn] of Object.entries(same)) {
+    assert.equal(toPixelText(name), drawn);
+    assert.ok(spells(name), name);
+  }
+  for (const name of ["Владимир Smith", "山田 Taro", "محمد", "Γιώργος", "김민준", "\u{1F404}", " ", ""]) assert.ok(!spells(name), name);
+  assert.ok(spells("Zoë \u{1F404}"), "losing an emoji does not spoil a name");
+});
+
+test("the pixel font has every character on a keyboard, five rows each", () => {
+  for (let code = 33; code < 127; code++) assert.equal(toPixelText(String.fromCharCode(code)).length, 1, String.fromCharCode(code));
+  for (const [ch, bits] of Object.entries(_font.GLYPHS)) assert.match(bits, /^[#.]{25}$/, ch);
+  for (const [ch, [w, bits]] of Object.entries(_font.NARROW)) assert.ok(bits.length === w * 5 && /^[#.]+$/.test(bits), ch);
+});
+
+test("capitals leave alone the scripts that have none to show", () => {
+  assert.equal(capitals("Владимир straße"), "ВЛАДИМИР STRASSE");
+  assert.equal(capitals("გიორგი"), "გიორგი");
+  assert.equal(capitals("Γιώργος"), "ΓΙΩΡΓΟΣ");
 });
 
 test("long text wraps to two lines that fit, with or without spaces", () => {

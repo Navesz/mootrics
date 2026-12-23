@@ -1,5 +1,5 @@
-import { clip, contrast, emWidth, esc, hashString, mix, monthTicks, mulberry32, readable, round, thousands, wrap } from "../util.js";
-import { SANS } from "./chrome.js";
+import { capitals, clip, contrast, emWidth, esc, hashString, isCursive, mix, monthTicks, mulberry32, readable, reading, round, thousands, wrap } from "../util.js";
+import { SANS, pickName } from "./chrome.js";
 
 /**
  * The look mootrics grew out of: smooth lines, system fonts and a quiet sky full of
@@ -100,22 +100,24 @@ function renderHero({ theme: t, model, options, layout }) {
   // One point smaller beats leaving a single word alone on a second line.
   const type = emWidth(headline) * 16 > wide && emWidth(headline) * 15 <= wide ? 15 : 16;
   const about = wrap(headline, wide / type);
-  const title = (options.title || model.name || model.login).toUpperCase();
-  const spacing = 0.05;
+  const name = pickName(options.title, model.name, model.login);
+  const title = capitals(name);
+  const spacing = isCursive(title) ? 0 : 0.05;
   const width = (s) => emWidth(s, { bold: true }) + [...s].length * spacing;
-  const size = Math.floor(Math.min(phone || about.length > 1 ? 56 : 70, Math.max(26, room / width(title))));
+  const size = Math.floor(Math.min(phone || about.length > 1 ? 56 : 70, Math.max(20, room / width(title))));
   let word = title;
   while (width(word) * size > room && [...word].length > 1) word = `${[...word.replace(/\u2026$/, "")].slice(0, -1).join("").trimEnd()}\u2026`;
   const base = (phone ? 60 : 72) + size * 0.84;
   const languages = model.languages.filter((l) => l.name !== "Other").slice(0, 5).map((l) => l.name).join(" \u00b7 ");
   const stack = clip(options.subline || languages, room / 12.5, MONO_FONT);
-  let y = base + 14;
+  // Latin capitals stand on the line. Most other scripts reach below it, so the rule makes room.
+  let y = base + (/[^\p{Script=Latin}\P{L}]/u.test(title) ? Math.max(14, Math.round(size * 0.3)) : 14);
   const words = [
     `<rect x="${left}" y="${phone ? 31 : 36}" width="3" height="12" fill="${t.accent}" class="blink"/>`,
     mono(phone ? "SELF-RENDERING PROFILE" : "SELF-RENDERING PROFILE \u2014 REDRAWN FROM LIVE DATA", left + 12, phone ? 41 : 46, { spacing: 2, fill: t.muted }),
-    `<text x="${left - (size > 40 ? 2 : 0)}" y="${round(base, 1)}" font-family="${SANS}" font-size="${size}" font-weight="800" letter-spacing="${round(size * spacing, 1)}" fill="url(#ink)">${esc(word)}</text>`,
+    `<text x="${left - (size > 40 ? 2 : 0)}" y="${round(base, 1)}" font-family="${SANS}" font-size="${size}" font-weight="800" letter-spacing="${round(size * spacing, 1)}" fill="url(#ink)"${reading(word)}>${esc(word)}</text>`,
     `<rect x="${left}" y="${round(y, 1)}" width="${round(Math.min(room, width(word) * size + 18))}" height="2" fill="url(#rule)"/>`,
-    ...about.map((l, i) => `<text x="${left}" y="${round(y + 28 + i * 21, 1)}" font-family="${SANS}" font-size="${type}" font-weight="500" fill="${t.text}">${esc(l)}</text>`),
+    ...about.map((l, i) => `<text x="${left}" y="${round(y + 28 + i * 21, 1)}" font-family="${SANS}" font-size="${type}" font-weight="500" fill="${t.text}"${reading(l)}>${esc(l)}</text>`),
   ];
   y += 28 + (about.length - 1) * 21;
   if (stack) words.push(mono(stack, left, y += 23, { size: 12.5, fill: t.muted }));
@@ -175,7 +177,7 @@ function renderHero({ theme: t, model, options, layout }) {
 
   return frame({
     t, W, H,
-    label: `${options.title || model.name}: public repositories as a constellation`,
+    label: `${name}: public repositories as a constellation`,
     summary: `${thousands(model.total)} contributions in the last year, ${model.repoCount} public repositories. Brightest: ${model.repos.slice(0, 5).map((r) => r.name).join(", ") || "none yet"}.`,
     defs: `<radialGradient id="halo" gradientUnits="userSpaceOnUse" cx="${sky.x}" cy="${round(sky.y)}" r="${sky.r * 2.6}"><stop offset="0" stop-color="${t.accent}" stop-opacity=".16"/><stop offset=".55" stop-color="${t.accent2}" stop-opacity=".06"/><stop offset="1" stop-color="${t.accent}" stop-opacity="0"/></radialGradient>` +
       `<linearGradient id="ink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.text}"/><stop offset="1" stop-color="${mix(t.text, t.ui, 0.32)}"/></linearGradient>` +
