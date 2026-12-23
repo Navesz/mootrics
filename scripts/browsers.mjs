@@ -210,6 +210,7 @@ for (const engine of ENGINES) {
         assert.equal(await page.locator("#repo .missing a").getAttribute("href"), "https://github.com/new?name=fresh");
 
         // The quiet theme brings its own words and images.
+        assert.ok(!(await page.isVisible("#subline")), "the pasture has no use for a small line");
         await page.locator("label.chip", { hasText: "Observatory" }).click();
         await page.locator("label.chip", { hasText: "Weeks" }).click();
         await page.fill("#subline", "a bias for shipping: cows");

@@ -1,6 +1,7 @@
 :root { --ui:#070a1e; --line:#2b3170; --text:#fff; --muted:#a3abdc; --accent:#8dff8a; --accent2:#ffd84d; --sky0:#0b1030; --sky1:#1e2459; --on-accent:#070a1e;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--ui); color: var(--text); font: 17px/1.55 var(--sans); }
 a { color: var(--accent); text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
