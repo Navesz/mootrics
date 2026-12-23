@@ -21,6 +21,11 @@ test("action.yml offers exactly the options the code reads", () => {
   }
 });
 
+test("the package depends on nothing", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.keys(manifest).filter((key) => /dependencies/i.test(key)), []);
+});
+
 test("options say what is wrong", () => {
   assert.throws(() => parseOptions({ theme: "moon" }), /"moon" is not one of pasture/);
   assert.throws(() => parseOptions({ herd: "99" }), /from 1 to 10/);
