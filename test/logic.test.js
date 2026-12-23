@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { OPTIONS, buildModel, parseOptions, sampleProfile, snippet } from "../src/index.js";
+import { OPTIONS, PANELS, buildModel, parseOptions, sampleProfile, snippet } from "../src/index.js";
 import { streaks } from "../src/model.js";
 import { pickDays } from "../src/panels/abduction.js";
 import { splitHerd } from "../src/panels/herd.js";
 import { fitText, textWidth, toPixelText } from "../src/pixel.js";
-import { COLOR_NAMES, THEMES, resolveTheme } from "../src/themes.js";
+import { THEMES, colorNames, resolveTheme } from "../src/themes.js";
+import { emWidth, wrap } from "../src/util.js";
 import { Timeline } from "../src/timeline.js";
 
 test("action.yml offers exactly the options the code reads", () => {
@@ -14,7 +15,9 @@ test("action.yml offers exactly the options the code reads", () => {
   const inputs = [...yml.slice(yml.indexOf("inputs:"), yml.indexOf("\nruns:")).matchAll(/^ {2}([\w-]+):$/gm)].map((m) => m[1]);
   assert.deepEqual(inputs, [...Object.keys(OPTIONS), "branch", "token", "default-branch"]);
   for (const [key, spec] of Object.entries(OPTIONS)) {
-    assert.ok(yml.includes(`  ${key}:\n    description: ${JSON.stringify(spec.about)}`), `${key}: description differs`);
+    // An input's default always reaches the code, so it has to be one the code would pick itself.
+    const value = Array.isArray(spec.default) || typeof spec.default === "object" ? "" : String(spec.default);
+    assert.ok(yml.includes(`  ${key}:\n    description: ${JSON.stringify(spec.about)}\n    required: false\n    default: ${JSON.stringify(value)}\n`), `${key}: differs`);
   }
 });
 
@@ -25,17 +28,27 @@ test("options say what is wrong", () => {
   assert.throws(() => parseOptions({ colors: "beam=red" }), /needs a hex colour/);
   assert.throws(() => parseOptions({ themes: "mars" }), /Unknown option "themes"/);
   assert.deepEqual(parseOptions({ colors: "beam=#f0a, barn=#224488" }).colors, { beam: "#f0a", barn: "#224488" });
-  assert.deepEqual(parseOptions({ panels: "all" }).panels, OPTIONS.panels.values);
+  assert.deepEqual(parseOptions({ panels: "all" }).panels, PANELS);
+});
+
+test("a theme only offers what it can draw", () => {
+  assert.deepEqual(parseOptions({}).panels, ["abduction"]);
+  assert.deepEqual(parseOptions({ theme: "observatory" }).panels, ["stars"]);
+  assert.deepEqual(parseOptions({ theme: "observatory", panels: "all" }).panels, ["stars", "rhythm", "herd"]);
+  assert.throws(() => parseOptions({ theme: "observatory", panels: "abduction" }), /observatory theme has no "abduction". It draws stars, rhythm, herd/);
 });
 
 test("every theme has every colour, and the README lists the ones you can change", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-  const listed = [...readme.slice(readme.indexOf("take one hex colour each")).split("\n\n")[1].matchAll(/`(\w+)`/g)].map((m) => m[1]);
-  assert.deepEqual(listed, COLOR_NAMES);
+  const listed = (after) => [...readme.slice(readme.indexOf(after)).split("\n\n")[1].matchAll(/`(\w+)`/g)].map((m) => m[1]);
+  assert.deepEqual(listed("take one hex colour each"), colorNames("pasture"));
+  assert.deepEqual(listed("The observatory has its own"), colorNames("observatory"));
   for (const [name, theme] of Object.entries(THEMES)) for (const mode of ["dark", "light"]) {
-    assert.deepEqual(Object.keys(theme[mode]).sort(), Object.keys(THEMES.pasture.dark).sort(), `${name} ${mode}`);
-    assert.equal(theme[mode].grass.length, 5);
+    // A theme that brings its own panels brings its own colours; the rest share the pasture's.
+    assert.deepEqual(Object.keys(theme[mode]).sort(), Object.keys(THEMES[theme.panels ? name : "pasture"].dark).sort(), `${name} ${mode}`);
+    if (!theme.panels) assert.equal(theme[mode].grass.length, 5);
   }
+  assert.throws(() => resolveTheme("observatory", "dark", { barn: "#ffffff" }), /Unknown colour "barn". The observatory theme has: star/);
   assert.equal(resolveTheme("mars", "dark", { beam: "#f0a" }).beam, "#f0a");
   assert.throws(() => resolveTheme("mars", "dark", { grass: "#ffffff" }), /Unknown colour "grass"/);
 });
@@ -82,6 +95,15 @@ test("pixel text folds accents, drops the undrawable and fits its slot", () => {
   assert.equal(toPixelText("牛 cow 🐄"), "COW");
   assert.ok(textWidth(fitText("w".repeat(39), 200)) <= 200);
   assert.equal(fitText("whatthefuck.is-this", 130), "WHATTHEFUC\u2026");
+});
+
+test("long text wraps to two lines that fit, with or without spaces", () => {
+  for (const text of ["one two three four five six seven eight nine ten eleven twelve", "x".repeat(200), "\u79c1\u306f\u30a6\u30a7\u30d6\u88fd\u54c1".repeat(9), ""]) {
+    const lines = wrap(text, 12);
+    assert.ok(lines.length <= 2 && lines.every((l) => emWidth(l) <= 12), text);
+  }
+  assert.deepEqual(wrap("short", 12), ["short"]);
+  assert.equal(wrap("\u79c1".repeat(40), 12).length, 2);
 });
 
 test("the first frame is the poster, not a blank start", () => {

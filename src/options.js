@@ -1,7 +1,9 @@
 import { ANIMALS } from "./sprites.js";
-import { THEME_NAMES } from "./themes.js";
+import { THEMES, THEME_NAMES } from "./themes.js";
 
 export const PANELS = ["abduction", "rhythm", "herd", "stars"];
+/** What a theme can draw. The first one is what you get without asking. */
+export const panelsOf = (theme) => THEMES[theme].panels ?? PANELS;
 
 /**
  * The one list of settings. The Action inputs, the command line and the playground
@@ -9,8 +11,8 @@ export const PANELS = ["abduction", "rhythm", "herd", "stars"];
  */
 export const OPTIONS = {
   user: { type: "text", default: "", about: "GitHub login to draw. Defaults to the owner of the repository." },
-  panels: { type: "list", values: PANELS, default: ["abduction"], about: `Which images to draw, comma separated: ${PANELS.join(", ")}, or all.` },
-  theme: { type: "choice", values: THEME_NAMES, default: "pasture", about: `One of ${THEME_NAMES.join(", ")}.` },
+  panels: { type: "list", values: PANELS, default: [], about: `Which images to draw, comma separated: ${PANELS.join(", ")}, or all. Leave it out for the theme's main one.` },
+  theme: { type: "choice", values: THEME_NAMES, default: "pasture", about: `One of ${THEME_NAMES.join(", ")}. The observatory has no animals and no abduction.` },
   animal: { type: "choice", values: Object.keys(ANIMALS), default: "cow", about: `Who gets abducted: ${Object.keys(ANIMALS).join(", ")}.` },
   herd: { type: "number", min: 1, max: 10, default: 7, about: "How many animals graze, one on each of your busiest days (1 to 10)." },
   speed: { type: "number", min: 0.5, max: 2, default: 1, about: "Pace of the animation, from 0.5 (calm) to 2 (panic)." },
@@ -40,11 +42,10 @@ export function parseOptions(raw = {}) {
       out[key] = v;
     }
     if (spec.type === "list") {
-      const items = split(value).map((v) => v.toLowerCase());
-      const list = items.includes("all") ? [...spec.values] : [...new Set(items)];
-      const bad = list.find((v) => !spec.values.includes(v));
+      const list = [...new Set(split(value).map((v) => v.toLowerCase()))];
+      const bad = list.find((v) => v !== "all" && !spec.values.includes(v));
       if (bad) throw new Error(`${key}: "${bad}" is not one of ${spec.values.join(", ")}, all.`);
-      out[key] = list.length ? list : structuredClone(spec.default);
+      out[key] = list;
     }
     if (spec.type === "number") {
       const n = Number(value);
@@ -59,5 +60,11 @@ export function parseOptions(raw = {}) {
       }));
     }
   }
+  // Which panels exist depends on the theme, so this waits until both are known.
+  const drawable = panelsOf(out.theme);
+  if (out.panels.includes("all")) out.panels = [...drawable];
+  if (out.panels.length === 0) out.panels = [drawable[0]];
+  const missing = out.panels.find((p) => !drawable.includes(p));
+  if (missing) throw new Error(`panels: the ${out.theme} theme has no "${missing}". It draws ${drawable.join(", ")}.`);
   return out;
 }

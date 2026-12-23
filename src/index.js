@@ -2,16 +2,18 @@ import { buildModel } from "./model.js";
 import { parseOptions } from "./options.js";
 import { renderAbduction } from "./panels/abduction.js";
 import { renderHerd } from "./panels/herd.js";
+import { OBSERVATORY } from "./panels/observatory.js";
 import { renderRhythm } from "./panels/rhythm.js";
 import { renderStars } from "./panels/stars.js";
 import { resolveTheme } from "./themes.js";
 
 export { buildModel } from "./model.js";
-export { OPTIONS, PANELS, parseOptions } from "./options.js";
+export { OPTIONS, PANELS, panelsOf, parseOptions } from "./options.js";
 export { sampleProfile } from "./sample.js";
 export { THEMES, THEME_NAMES } from "./themes.js";
 
-const RENDER = { abduction: renderAbduction, rhythm: renderRhythm, herd: renderHerd, stars: renderStars };
+const PASTURE = { abduction: renderAbduction, rhythm: renderRhythm, herd: renderHerd, stars: renderStars };
+const RENDERERS = { observatory: OBSERVATORY };
 export const VARIANTS = [
   { mode: "dark", layout: "wide", suffix: "-dark" },
   { mode: "light", layout: "wide", suffix: "-light" },
@@ -21,8 +23,9 @@ export const VARIANTS = [
 
 /** One image as an SVG string. Pure: no network, no disk, works in a browser. */
 export function renderPanel(name, model, options, { mode = "dark", layout = "wide" } = {}) {
-  if (!RENDER[name]) throw new Error(`Unknown panel "${name}".`);
-  return RENDER[name]({ theme: resolveTheme(options.theme, mode, options.colors), model, options, layout });
+  const render = (RENDERERS[options.theme] ?? PASTURE)[name];
+  if (!render) throw new Error(`The ${options.theme} theme has no panel "${name}".`);
+  return render({ theme: resolveTheme(options.theme, mode, options.colors), model, options, layout });
 }
 
 /** Every file a README needs: { "abduction-dark.svg": "<svg…", … }. */
@@ -39,7 +42,7 @@ export function renderAll(raw, rawOptions = {}, { now } = {}) {
 const ALT = {
   abduction: (u) => `${u}'s contribution graph as a pasture, visited by a UFO`,
   rhythm: (u) => `${u}'s weekly contributions`,
-  herd: (u) => `${u}'s languages as a herd`,
+  herd: (u) => `${u}'s most used languages`,
   stars: (u) => `${u}'s repositories as a constellation`,
 };
 

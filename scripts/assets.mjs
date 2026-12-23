@@ -12,6 +12,7 @@ for (const [theme, animal] of [["mars", "sheep"], ["arcade", "pig"], ["winter", 
   const files = draw({ theme, animal });
   for (const mode of ["dark", "light"]) writeFileSync(`docs/img/theme-${theme}-${mode}.svg`, files[`abduction-${mode}.svg`]);
 }
+for (const [name, svg] of Object.entries(draw({ theme: "observatory", panels: "all" }))) writeFileSync(`docs/img/observatory-${name}`, svg);
 
 const t = THEMES.pasture.dark;
 const scene = draw({})["abduction-dark.svg"].replace('width="880" height="304"', 'x="40" y="204" width="1200" height="414.5"');

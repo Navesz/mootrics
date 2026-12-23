@@ -38,6 +38,8 @@ Use `W` for the main coat, because the `herd` image dyes that letter in each lan
 
 Themes live in [`src/themes.js`](src/themes.js): one set of colours for dark mode and one for light. `grass` goes from an empty day to a very busy one, and the five shades need to be easy to tell apart. The tests check that small text has enough contrast.
 
+A theme can also bring its own drawing code. `observatory` does: it lists the images it has in `panels`, and [`src/panels/observatory.js`](src/panels/observatory.js) draws them.
+
 ## Pull requests
 
 Put a picture of the result in the pull request, dark and light. Run `node scripts/assets.mjs` if you changed how something existing looks, so the README stays true.

@@ -1,5 +1,5 @@
 import { P, fitText, pixelText, rect, textWidth, toPixelText } from "../pixel.js";
-import { clamp, esc, hashString, mix, mulberry32, round, thousands } from "../util.js";
+import { clamp, esc, hashString, mix, mulberry32, round, thousands, wrap } from "../util.js";
 import { SANS, panel } from "./chrome.js";
 
 const GOLDEN = 2.399963229728653;
@@ -41,16 +41,6 @@ function link(stars) {
 const spark = (x, y, n) => rect(x - P, y - P, P * 2, P * 2) +
   (n > 1 ? rect(x - P / 2 - n * P, y - P / 2, n * P * 2 + P, P) + rect(x - P / 2, y - P / 2 - n * P, P, n * P * 2 + P) : "") +
   (n > 2 ? rect(x - P * 2, y - P * 2, P * 4, P * 4) : "");
-
-const wrap = (text, max) => {
-  const lines = [""];
-  for (const word of String(text).split(/\s+/)) {
-    if ((`${lines.at(-1)} ${word}`).trim().length > max && lines.at(-1)) lines.push("");
-    lines[lines.length - 1] = `${lines.at(-1)} ${word}`.trim();
-  }
-  if (lines.length > 2) lines[1] = `${lines[1].slice(0, max - 1).trimEnd()}\u2026`;
-  return lines.slice(0, 2);
-};
 
 export function renderStars({ theme: t, model, options, layout }) {
   const phone = layout === "phone";
@@ -99,7 +89,7 @@ export function renderStars({ theme: t, model, options, layout }) {
   const px = [8, 6, 5, 4, 3].find((size) => textWidth(title, size) <= room) ?? 3;
   const word = fitText(title, room, px);
   const ty = phone ? 50 : 62;
-  const about = wrap(options.headline || "Every star is a repo. The bright ones are alive.", phone ? 48 : 50);
+  const about = wrap(options.headline || "Every star is a repo. The bright ones are alive.", 25);
   const text = about.map((line, i) =>
     `<text x="20" y="${ty + 5 * px + 26 + i * 21}" font-family="${SANS}" font-size="16" fill="${t.text}">${esc(line)}</text>`).join("");
   const latest = [...model.repos].sort((a, b) => (a.pushedAt < b.pushedAt ? 1 : -1))[0];

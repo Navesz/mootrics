@@ -35,8 +35,11 @@ legend { padding: 0; margin-bottom: 9px; font-weight: 600; font-size: 15px; }
 .chip:hover span { border-color: var(--muted); }
 .chip input:checked + span { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .chip input:focus-visible + span { outline: 3px solid var(--accent2); outline-offset: 2px; }
+.chip input:disabled { cursor: not-allowed; }
+.chip input:disabled + span, input[type=range]:disabled, .sliders label:has(:disabled) { opacity: .4; }
+.chip:has(:disabled):hover span { border-color: var(--line); }
+#about { margin: 9px 0 0; color: var(--muted); font-size: 15px; min-height: 1.55em; }
 .chip svg { height: 26px; width: auto; display: block; }
-.swatch { display: grid; grid-template-columns: repeat(4, 7px); height: 14px; }
 .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
 .sliders legend { grid-column: 1 / -1; }
 .sliders label, .words label { font-size: 15px; color: var(--muted); display: block; }

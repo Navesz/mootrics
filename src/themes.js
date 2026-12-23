@@ -3,6 +3,7 @@ import { mix } from "./util.js";
 /**
  * A theme is two scenes: what people see in GitHub's dark mode and in light mode.
  * `grass` is the five contribution levels, from "nothing that day" to "very busy".
+ * A theme with its own `panels` is drawn by its own renderer and brings its own colours.
  */
 export const THEMES = {
   pasture: {
@@ -145,21 +146,38 @@ export const THEMES = {
       ui: "#dde793", uiLine: "#a3b84a", text: "#1b3a1a", muted: "#46652a", accent: "#22481f", accent2: "#3a5c25",
     },
   },
+  observatory: {
+    label: "Observatory",
+    about: "No cows. Your repositories as a constellation and your year as a signal.",
+    panels: ["stars", "rhythm", "herd"],
+    dark: {
+      sky: ["#0a0f1c", "#05070d", "#0e1526"], star: "#cfe4ff",
+      ui: "#05070d", uiLine: "#233047", grid: "#1a2436", text: "#e8eefb", muted: "#8b9ab5", faint: "#74839c",
+      accent: "#5ee7ff", accent2: "#a78bfa", accent3: "#3ddc97",
+    },
+    light: {
+      sky: ["#f5f7fc", "#ffffff", "#eef2f9"], star: "#2a3b58",
+      ui: "#ffffff", uiLine: "#d3dcea", grid: "#e3e9f3", text: "#0c1424", muted: "#5c6b83", faint: "#64728a",
+      accent: "#0274ae", accent2: "#6d28d9", accent3: "#047857",
+    },
+  },
 };
 
 export const THEME_NAMES = Object.keys(THEMES);
 /** What `colors` accepts. The sky and grass ramps only make sense as a set, so they stay with the theme. */
-export const COLOR_NAMES = Object.keys(THEMES.pasture.dark).filter((k) => !Array.isArray(THEMES.pasture.dark[k]));
+export const colorNames = (name) => Object.keys(THEMES[name].dark).filter((k) => !Array.isArray(THEMES[name].dark[k]));
 
 /** Resolves a theme by name and mode, then applies the user's own colours on top. */
 export function resolveTheme(name, mode, overrides = {}) {
   const theme = THEMES[name];
   if (!theme) throw new Error(`Unknown theme "${name}". Available: ${THEME_NAMES.join(", ")}.`);
   const base = { ...theme[mode] };
+  const names = colorNames(name);
   for (const [key, value] of Object.entries(overrides)) {
-    if (!COLOR_NAMES.includes(key)) throw new Error(`Unknown colour "${key}". Available: ${COLOR_NAMES.join(", ")}.`);
+    if (!names.includes(key)) throw new Error(`Unknown colour "${key}". The ${name} theme has: ${names.join(", ")}.`);
     base[key] = value;
   }
+  if (!base.grass) return { ...base, id: mode, name };
   return {
     ...base,
     id: mode,

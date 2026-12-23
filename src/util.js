@@ -83,3 +83,50 @@ export function monthTicks(weeks, minGap = 3) {
   });
   return ticks.filter((t, i) => (ticks[i + 1]?.col ?? weeks.length) - t.col >= minGap);
 }
+
+/**
+ * Text in the reader's own font cannot be measured here, so this errs on the wide side.
+ * Widths are in ems: multiply by the font size.
+ */
+export function emWidth(text, { bold = false, mono = false } = {}) {
+  let sum = 0;
+  for (const ch of String(text)) {
+    if (/\p{Mark}/u.test(ch)) continue;
+    if (ch.codePointAt(0) >= 0x1100) sum += ch.codePointAt(0) > 0xffff ? 1.4 : 1.05;
+    else if (mono) sum += 0.61;
+    else sum += (/[MW@%mw]/.test(ch) ? 0.92 : /[ilIjtf.,:;'|!()[\] ]/.test(ch) ? 0.34 : /\p{Lu}/u.test(ch) ? 0.68 : 0.56) * (bold ? 1.16 : 1);
+  }
+  return sum;
+}
+
+/** Cuts with an ellipsis once the text is wider than `room` ems. */
+export function clip(text, room, font) {
+  if (emWidth(text, font) <= room) return String(text);
+  const chars = [...String(text)];
+  while (chars.length > 1 && emWidth(`${chars.join("")}\u2026`, font) > room) chars.pop();
+  return `${chars.join("").trimEnd()}\u2026`;
+}
+
+/** At most two lines of `room` ems each. */
+export function wrap(text, room, font) {
+  const lines = [""];
+  const words = String(text).trim().split(/\s+/);
+  while (words.length) {
+    // Japanese has no spaces to break at, and neither does a very long word.
+    if (!lines.at(-1) && lines.length === 1 && emWidth(words[0], font) > room) {
+      const chars = [...words.shift()];
+      let n = chars.length;
+      while (n > 1 && emWidth(chars.slice(0, n).join(""), font) > room) n--;
+      words.unshift(chars.slice(0, n).join(""), chars.slice(n).join(""));
+    }
+    const next = `${lines.at(-1)} ${words[0]}`.trim();
+    if (lines.at(-1) && emWidth(next, font) > room) {
+      if (lines.length === 2) { lines[1] = clip(`${lines[1]} ${words.join(" ")}`, room, font); break; }
+      lines.push("");
+      continue;
+    }
+    lines[lines.length - 1] = next;
+    words.shift();
+  }
+  return lines.map((line) => clip(line, room, font));
+}

@@ -10,11 +10,11 @@ inputs:
     required: false
     default: ""
   panels:
-    description: "Which images to draw, comma separated: abduction, rhythm, herd, stars, or all."
+    description: "Which images to draw, comma separated: abduction, rhythm, herd, stars, or all. Leave it out for the theme's main one."
     required: false
-    default: "abduction"
+    default: ""
   theme:
-    description: "One of pasture, mars, arcade, winter, pocket."
+    description: "One of pasture, mars, arcade, winter, pocket, observatory. The observatory has no animals and no abduction."
     required: false
     default: "pasture"
   animal:

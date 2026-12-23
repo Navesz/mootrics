@@ -68,7 +68,32 @@ It draws as soon as you commit the workflow, then once a day. The images live on
 | **`winter` with capybaras** | **`pocket` with cows** |
 | <picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-winter-light.svg"><img src="docs/img/theme-winter-dark.svg" alt="The Winter theme"></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-pocket-light.svg"><img src="docs/img/theme-pocket-dark.svg" alt="The Pocket theme"></picture> |
 
-Any theme goes with any animal. The capybara does not mind being abducted.
+Any of these goes with any animal. The capybara does not mind being abducted.
+
+### No cows, please
+
+**`observatory`** is the quiet one, and the look mootrics grew out of. Your name, your year in numbers, and every repository as a star. The brighter the star, the more alive the repo.
+
+<picture><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="docs/img/observatory-stars-phone-light.svg"><source media="(max-width: 600px)" srcset="docs/img/observatory-stars-phone-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/img/observatory-stars-light.svg"><img src="docs/img/observatory-stars-dark.svg" width="100%" alt="A profile banner with a name, four numbers and a glowing constellation of repositories"></picture>
+
+```yaml
+      - uses: Navesz/mootrics@v1
+        with:
+          theme: observatory
+          panels: all
+          headline: I build things that save people a spreadsheet.
+```
+
+It draws `stars` (above), `rhythm` and `herd`, so use those names in the README block instead of `abduction`. The playground writes the block for you.
+
+<details>
+<summary>See <code>rhythm</code> and <code>herd</code> in this theme</summary>
+
+<picture><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="docs/img/observatory-rhythm-phone-light.svg"><source media="(max-width: 600px)" srcset="docs/img/observatory-rhythm-phone-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/img/observatory-rhythm-light.svg"><img src="docs/img/observatory-rhythm-dark.svg" width="100%" alt="Weekly contributions as glowing bars with a line running over them"></picture>
+
+<picture><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="docs/img/observatory-herd-phone-light.svg"><source media="(max-width: 600px)" srcset="docs/img/observatory-herd-phone-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/img/observatory-herd-light.svg"><img src="docs/img/observatory-herd-dark.svg" width="100%" alt="Languages as one bar split by share"></picture>
+
+</details>
 
 ## Three more images
 
@@ -92,11 +117,11 @@ Everything goes under `with:` in the workflow. All of it is optional.
 
 | Option | Default | What it does |
 |---|---|---|
-| `theme` | `pasture` | `pasture`, `mars`, `arcade`, `winter` or `pocket` |
+| `theme` | `pasture` | `pasture`, `mars`, `arcade`, `winter`, `pocket` or `observatory` |
 | `animal` | `cow` | `cow`, `sheep`, `pig` or `capybara` |
 | `herd` | `7` | How many animals graze, one on each of your busiest days, 1 to 10 |
 | `speed` | `1` | From `0.5` (calm) to `2` (panic) |
-| `panels` | `abduction` | `abduction`, `rhythm`, `herd`, `stars`, or `all` |
+| `panels` | `abduction` | `abduction`, `rhythm`, `herd`, `stars`, or `all`. In the observatory: `stars`, `rhythm` or `herd`, starting from `stars` |
 | `title` | your login | Name on the scoreboard |
 | `headline` | | A sentence about you, on the `stars` image |
 | `exclude` | | Repositories to leave out, comma separated |
@@ -113,6 +138,10 @@ Everything goes under `with:` in the workflow. All of it is optional.
 
 `star` `orb` `orbShade` `cloud` `cloudShade` `hillFar` `hillNear` `soil` `fence` `barn` `barnShade` `trim` `window` `roof` `silo` `siloShade` `tree` `treeShade` `hull` `hullLight` `hullShade` `glass` `glassEdge` `alien` `beam` `light1` `light2` `ui` `uiLine` `text` `muted` `accent` `accent2`
 
+The observatory has its own:
+
+`star` `ui` `uiLine` `grid` `text` `muted` `faint` `accent` `accent2` `accent3`
+
 They apply to both dark and light mode.
 
 </details>
@@ -121,7 +150,7 @@ They apply to both dark and light mode.
 
 **Does it count private work?** The field uses the same calendar people see on your profile. Turn on "Include private contributions on my profile" in your GitHub settings and those days get grass too. Only counts are read, never names.
 
-**What does it cost my visitors?** One SVG of about 100 KB, around 20 KB compressed. No scripts and no fonts, and nothing loads from anywhere else. People who ask their system for less motion get a still picture.
+**What does it cost my visitors?** One SVG of about 100 KB, around 20 KB compressed. The observatory is under 20 KB. No scripts and no fonts, and nothing loads from anywhere else. People who ask their system for less motion get a still picture.
 
 **Can I run it without GitHub Actions?** Yes, with Node 20 or newer:
 
