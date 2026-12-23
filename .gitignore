@@ -1,0 +1,6 @@
+node_modules/
+.demo/
+_site/
+*.log
+.claude/
+docs/img/social.svg

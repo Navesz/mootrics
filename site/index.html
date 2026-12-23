@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mootrics: aliens are stealing cows from your contribution graph</title>
+<meta name="description" content="Type a GitHub username and watch its contribution graph turn into a pasture with a UFO problem. Free animated SVGs for your profile README.">
+<meta property="og:title" content="mootrics">
+<meta property="og:description" content="Your contribution graph is a pasture, and something is stealing the cows.">
+<meta property="og:image" content="https://navesz.github.io/mootrics/social.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="./" aria-label="mootrics"></a>
+  <a class="star" href="https://github.com/Navesz/mootrics">Star on GitHub</a>
+</header>
+
+<main>
+  <h1>Your contribution graph is a pasture. <br>Something is stealing the cows.</h1>
+  <form id="who">
+    <label for="login">github.com/</label>
+    <input id="login" name="u" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="39" placeholder="your-username" aria-describedby="status">
+    <button>Show my field</button>
+  </form>
+  <p id="status" role="status"></p>
+
+  <section class="stage" aria-label="Preview">
+    <div id="preview"></div>
+  </section>
+
+  <section class="controls" aria-label="Customize">
+    <fieldset><legend>Theme</legend><div id="themes" class="row"></div></fieldset>
+    <fieldset><legend>Who gets taken</legend><div id="animals" class="row"></div></fieldset>
+    <fieldset><legend>Images</legend><div id="panels" class="row"></div></fieldset>
+    <fieldset><legend>Preview as</legend><div class="row">
+      <label class="chip"><input type="radio" name="mode" value="dark"><span>Dark</span></label>
+      <label class="chip"><input type="radio" name="mode" value="light"><span>Light</span></label>
+      <label class="chip"><input type="checkbox" id="phone"><span>Phone</span></label>
+    </div></fieldset>
+    <fieldset class="sliders"><legend>Herd and pace</legend>
+      <label>Animals <output id="herd-out"></output><input type="range" id="herd" min="1" max="10" step="1"></label>
+      <label>Speed <output id="speed-out"></output><input type="range" id="speed" min="0.5" max="2" step="0.25"></label>
+    </fieldset>
+    <fieldset class="words"><legend>Words (optional)</legend>
+      <label>Name on the scoreboard<input id="title" maxlength="40"></label>
+      <label>Headline, for the sky image<input id="headline" maxlength="100"></label>
+    </fieldset>
+  </section>
+
+  <section class="install">
+    <h2>Put it on your profile</h2>
+    <ol>
+      <li><p>You need a public repository with the same name as your username. <a id="new-repo" href="https://github.com/new" target="_blank" rel="noopener">Create it</a> with a README if you do not have one.</p></li>
+      <li><p>Add this workflow. <a id="new-file" target="_blank" rel="noopener">Open it on GitHub, already filled in</a>, and commit. It draws right away and then once a day.</p>
+        <div class="code"><button type="button" data-copy="workflow">Copy</button><pre id="workflow" tabindex="0"></pre></div></li>
+      <li><p>Paste this in your README. Phones and light mode get their own image.</p>
+        <div class="code"><button type="button" data-copy="readme">Copy</button><pre id="readme" tabindex="0"></pre></div></li>
+    </ol>
+  </section>
+</main>
+<footer>
+  <p>No server and no tracking: images are drawn by a GitHub Action in your own repository. This page reads public data from GitHub and from <a href="https://github.com/grubersjoe/github-contributions-api">github-contributions-api</a>, in your browser. Here languages are estimated from each repository's main one; the Action measures bytes.</p>
+  <p>Apache-2.0. No cows were harmed. They all come back by parachute.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

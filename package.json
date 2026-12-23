@@ -1,0 +1,20 @@
+{
+  "name": "mootrics",
+  "version": "1.0.0",
+  "description": "Your GitHub contribution graph is a pasture, and something is stealing the cows. Animated SVGs for your profile README.",
+  "type": "module",
+  "exports": "./src/index.js",
+  "bin": { "mootrics": "bin/cli.js" },
+  "files": ["src", "bin/cli.js"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node bin/cli.js --demo --panels all --out .demo",
+    "site": "node scripts/serve.mjs"
+  },
+  "keywords": ["github-profile-readme", "github-readme", "github-action", "contribution-graph", "svg-animation", "pixel-art", "readme-stats", "cow", "ufo"],
+  "repository": { "type": "git", "url": "git+https://github.com/Navesz/mootrics.git" },
+  "homepage": "https://navesz.github.io/mootrics/",
+  "author": "Navesz",
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,57 @@
+import { buildModel } from "./model.js";
+import { parseOptions } from "./options.js";
+import { renderAbduction } from "./panels/abduction.js";
+import { renderHerd } from "./panels/herd.js";
+import { renderRhythm } from "./panels/rhythm.js";
+import { renderStars } from "./panels/stars.js";
+import { resolveTheme } from "./themes.js";
+
+export { buildModel } from "./model.js";
+export { OPTIONS, PANELS, parseOptions } from "./options.js";
+export { sampleProfile } from "./sample.js";
+export { THEMES, THEME_NAMES } from "./themes.js";
+
+const RENDER = { abduction: renderAbduction, rhythm: renderRhythm, herd: renderHerd, stars: renderStars };
+export const VARIANTS = [
+  { mode: "dark", layout: "wide", suffix: "-dark" },
+  { mode: "light", layout: "wide", suffix: "-light" },
+  { mode: "dark", layout: "phone", suffix: "-phone-dark" },
+  { mode: "light", layout: "phone", suffix: "-phone-light" },
+];
+
+/** One image as an SVG string. Pure: no network, no disk, works in a browser. */
+export function renderPanel(name, model, options, { mode = "dark", layout = "wide" } = {}) {
+  if (!RENDER[name]) throw new Error(`Unknown panel "${name}".`);
+  return RENDER[name]({ theme: resolveTheme(options.theme, mode, options.colors), model, options, layout });
+}
+
+/** Every file a README needs: { "abduction-dark.svg": "<svg…", … }. */
+export function renderAll(raw, rawOptions = {}, { now } = {}) {
+  const options = parseOptions(rawOptions);
+  const model = buildModel(raw, { now, exclude: options.exclude, shading: options.shading });
+  const files = {};
+  for (const name of options.panels) {
+    for (const v of VARIANTS) files[`${name}${v.suffix}.svg`] = renderPanel(name, model, options, v);
+  }
+  return files;
+}
+
+const ALT = {
+  abduction: (u) => `${u}'s contribution graph as a pasture, visited by a UFO`,
+  rhythm: (u) => `${u}'s weekly contributions`,
+  herd: (u) => `${u}'s languages as a herd`,
+  stars: (u) => `${u}'s repositories as a constellation`,
+};
+
+/** The block to paste in a README. Phones and light mode each get their own file. */
+export function snippet(login, panels, { branch = "mootrics", repo = login } = {}) {
+  const base = `https://raw.githubusercontent.com/${login}/${repo}/${branch}`;
+  return panels.map((p) => `<a href="https://github.com/Navesz/mootrics">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="${base}/${p}-phone-light.svg">
+    <source media="(max-width: 600px)" srcset="${base}/${p}-phone-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="${base}/${p}-light.svg">
+    <img src="${base}/${p}-dark.svg" width="100%" alt="${ALT[p](login)}">
+  </picture>
+</a>`).join("\n\n");
+}

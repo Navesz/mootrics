@@ -1,0 +1,66 @@
+name: mootrics
+description: Your contribution graph is a pasture, and something is stealing the cows. Animated SVGs for your profile README.
+author: Navesz
+branding:
+  icon: moon
+  color: green
+inputs:
+  user:
+    description: "GitHub login to draw. Defaults to the owner of the repository."
+    required: false
+    default: ""
+  panels:
+    description: "Which images to draw, comma separated: abduction, rhythm, herd, stars, or all."
+    required: false
+    default: "abduction"
+  theme:
+    description: "One of pasture, mars, arcade, winter, pocket."
+    required: false
+    default: "pasture"
+  animal:
+    description: "Who gets abducted: cow, sheep, pig, capybara."
+    required: false
+    default: "cow"
+  herd:
+    description: "How many animals graze, one on each of your busiest days (1 to 10)."
+    required: false
+    default: "7"
+  speed:
+    description: "Pace of the animation, from 0.5 (calm) to 2 (panic)."
+    required: false
+    default: "1"
+  shading:
+    description: "even ranks your active days so one huge day does not leave the field bare; github copies the site's shades."
+    required: false
+    default: "even"
+  title:
+    description: "Name on the scoreboard. Defaults to the login."
+    required: false
+    default: ""
+  headline:
+    description: "One sentence about you, shown on the stars panel."
+    required: false
+    default: ""
+  exclude:
+    description: "Repositories to leave out, comma separated."
+    required: false
+    default: ""
+  colors:
+    description: "Your own colours over the theme, such as beam=#ff00aa, barn=#224488."
+    required: false
+    default: ""
+  branch:
+    description: "Branch that holds the images. It is replaced on every run, so give it a name nothing else uses."
+    required: false
+    default: "mootrics"
+  token:
+    description: "Reads public data and pushes the image branch. The default works; use your own token only to count private work."
+    required: false
+    default: ${{ github.token }}
+  default-branch:
+    description: "Internal: protects the default branch from being overwritten."
+    required: false
+    default: ${{ github.event.repository.default_branch }}
+runs:
+  using: node24
+  main: bin/action.js
