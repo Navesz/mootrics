@@ -94,15 +94,19 @@ function renderHero({ theme: t, model, options, layout }) {
   const seed = hashString(model.login.toLowerCase());
   const pace = (s) => round(s / options.speed, 1);
 
-  // Words first: how much room they take decides where everything else goes on a phone.
+  // Words first: how much room they take decides where everything else goes.
+  const headline = options.headline || "Every star here is a repository. The bright ones are alive.";
+  const wide = phone ? room : 520;
+  // One point smaller beats leaving a single word alone on a second line.
+  const type = emWidth(headline) * 16 > wide && emWidth(headline) * 15 <= wide ? 15 : 16;
+  const about = wrap(headline, wide / type);
   const title = (options.title || model.name || model.login).toUpperCase();
   const spacing = 0.05;
   const width = (s) => emWidth(s, { bold: true }) + [...s].length * spacing;
-  const size = Math.floor(Math.min(phone ? 58 : 70, Math.max(26, room / width(title))));
+  const size = Math.floor(Math.min(phone || about.length > 1 ? 56 : 70, Math.max(26, room / width(title))));
   let word = title;
   while (width(word) * size > room && [...word].length > 1) word = `${[...word.replace(/\u2026$/, "")].slice(0, -1).join("").trimEnd()}\u2026`;
   const base = (phone ? 60 : 72) + size * 0.84;
-  const about = wrap(options.headline || "Every star here is a repository. The bright ones are alive.", room / 16);
   const stack = clip(model.languages.filter((l) => l.name !== "Other").slice(0, 5).map((l) => l.name).join(" \u00b7 "), room / 12.5, MONO_FONT);
   let y = base + 14;
   const words = [
@@ -110,7 +114,7 @@ function renderHero({ theme: t, model, options, layout }) {
     mono(phone ? "SELF-RENDERING PROFILE" : "SELF-RENDERING PROFILE \u2014 REDRAWN FROM LIVE DATA", left + 12, phone ? 41 : 46, { spacing: 2, fill: t.muted }),
     `<text x="${left - (size > 40 ? 2 : 0)}" y="${round(base, 1)}" font-family="${SANS}" font-size="${size}" font-weight="800" letter-spacing="${round(size * spacing, 1)}" fill="url(#ink)">${esc(word)}</text>`,
     `<rect x="${left}" y="${round(y, 1)}" width="${round(Math.min(room, width(word) * size + 18))}" height="2" fill="url(#rule)"/>`,
-    ...about.map((l, i) => `<text x="${left}" y="${round(y + 28 + i * 21, 1)}" font-family="${SANS}" font-size="16" font-weight="500" fill="${t.text}">${esc(l)}</text>`),
+    ...about.map((l, i) => `<text x="${left}" y="${round(y + 28 + i * 21, 1)}" font-family="${SANS}" font-size="${type}" font-weight="500" fill="${t.text}">${esc(l)}</text>`),
   ];
   y += 28 + (about.length - 1) * 21;
   if (stack) words.push(mono(stack, left, y += 23, { size: 12.5, fill: t.muted }));
