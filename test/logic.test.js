@@ -31,6 +31,15 @@ test("options say what is wrong", () => {
   assert.deepEqual(parseOptions({ panels: "all" }).panels, PANELS);
 });
 
+test("colours can be separated the way people type them", () => {
+  const both = { beam: "#ff00aa", barn: "#224488" };
+  for (const typed of ["beam=#ff00aa, barn=#224488", "beam=#ff00aa barn=#224488", "beam: #ff00aa  barn: #224488", "beam = #ff00aa\nbarn = #224488\n", "beam=#ff00aa; barn=#224488;"]) {
+    assert.deepEqual(parseOptions({ colors: typed }).colors, both, typed);
+  }
+  assert.throws(() => parseOptions({ colors: "beam=#ff00aa barn=blue" }), /"barn" needs a hex colour like #ff00aa, not "blue"/);
+  assert.throws(() => parseOptions({ colors: "beam" }), /"beam" needs a hex colour like #ff00aa\./);
+});
+
 test("a theme only offers what it can draw", () => {
   assert.deepEqual(parseOptions({}).panels, ["abduction"]);
   assert.deepEqual(parseOptions({ theme: "observatory" }).panels, ["stars"]);

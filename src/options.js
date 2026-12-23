@@ -54,9 +54,11 @@ export function parseOptions(raw = {}) {
       out[key] = key === "herd" ? Math.round(n) : n;
     }
     if (spec.type === "colors") {
-      const pairs = typeof value === "object" ? Object.entries(value) : split(value).map((p) => p.split(/[=:]/).map((s) => s.trim()));
+      // Commas, new lines or plain spaces: a space only separates when another name follows it.
+      const pairs = typeof value === "object" ? Object.entries(value)
+        : String(value).split(/[,;\n]|\s+(?=\w+\s*[=:])/).map((p) => p.trim()).filter(Boolean).map((p) => p.split(/[=:]/).map((s) => s.trim()));
       out[key] = Object.fromEntries(pairs.map(([name, hex]) => {
-        if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex ?? "")) throw new Error(`colors: "${name}" needs a hex colour like #ff00aa.`);
+        if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex ?? "")) throw new Error(`colors: "${name}" needs a hex colour like #ff00aa${hex ? `, not "${hex}"` : ""}.`);
         return [name, hex];
       }));
     }
