@@ -1,0 +1,22 @@
+name: Action on a real runner
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [src/**, bin/**, action.yml, .github/workflows/smoke.yml]
+permissions:
+  contents: write
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./
+        with:
+          panels: all
+          branch: mootrics-smoke
+      - name: The branch holds one commit with every image
+        run: |
+          git fetch origin mootrics-smoke
+          test "$(git rev-list --count FETCH_HEAD)" = 1
+          test "$(git ls-tree --name-only FETCH_HEAD | grep -c '\.svg$')" = 16

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { publish, run } from "../bin/action.js";
+import { publish, run } from "../src/action.js";
 
 let bare;
 const git = (...args) => execFileSync("git", args, { cwd: bare, encoding: "utf8" }).trim();
