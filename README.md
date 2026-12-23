@@ -129,7 +129,7 @@ Everything goes under `with:` in the workflow. All of it is optional.
 | `colors` | | Your own colours over the theme: `beam=#ff00aa, barn=#224488` |
 | `shading` | `even` | `even` gives each shade of green a quarter of your active days, so one huge day does not leave the rest of the field bare. `github` copies the shades on your profile |
 | `user` | repository owner | Draw somebody else |
-| `branch` | `mootrics` | Where the images go. The branch is replaced on every run |
+| `branch` | `mootrics` | Where the images go. The branch is replaced on every run. If it already holds something mootrics did not draw, the run stops and leaves it alone |
 | `token` | the workflow's own | Rarely needed. The default already reads public data and saves the images |
 
 <details>
