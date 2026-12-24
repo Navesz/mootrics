@@ -94,7 +94,9 @@ test("the README's images load everywhere, and the pasture looks the same", asyn
 });
 
 test("a name in any alphabet stays inside its slot", async (t) => {
-  const names = ["Владимир", "Щербаковский Юрий", "山田太郎", "محمد عبد الله", "გიორგი მელაძე", "अमिताभ बच्चन", "ராஜேஷ் குமார்", "Γιώργος Παπαδόπουλος"];
+  const names = ["Владимир", "Щербаковский Юрий", "山田太郎", "محمد عبد الله", "გიორგი მელაძე", "अमिताभ बच्चन", "ராஜேஷ் குமார்", "Γιώργος Παπαδόπουλος",
+    // As wide as letters get, and a whole sentence in one character.
+    "ШЩЖЮМФ ШЮЩЫ", "ЉЊ ЊЉЉЊ", "ÆŒÆŒ ЖÆŒ", "\ufdfd Ahmad"];
   const score = 440 - 14 - textWidth("853") - 8 - textWidth("SCORE") - 20;
   // Where the room each panel gives a name ends.
   const slots = {
@@ -108,6 +110,8 @@ test("a name in any alphabet stays inside its slot", async (t) => {
       for (const theme of Object.keys(drawn)) drawn[theme] = renderAll({ ...sampleProfile(), name }, { theme, panels: drawn[theme], title: name }, { now });
       for (const [slot, limit] of Object.entries(slots)) {
         const [theme, file] = slot.split(" ");
+        // The pixel font takes that sentence for an ornament and leaves it out.
+        if (theme === "pasture" && name.startsWith("\ufdfd")) continue;
         await page.setContent(`<body style="margin:0">${drawn[theme][file]}`);
         const box = await page.evaluate((word) => {
           const text = [...document.querySelectorAll("text")].find((el) => el.textContent.trim() === word);

@@ -84,6 +84,9 @@ export function monthTicks(weeks, minGap = 3) {
   return ticks.filter((t, i) => (ticks[i + 1]?.col ?? weeks.length) - t.col >= minGap);
 }
 
+/** Letters outside plain Latin that are as wide as an M: two ligatures, a Greek capital and nine Cyrillic letters. */
+const WIDE = /[ÆŒ\u039c\u041cЖФШЩЫЮЉЊжфшщыюљњ]/;
+
 /**
  * Text in the reader's own font cannot be measured here, so this errs on the wide side.
  * Widths are in ems: multiply by the font size.
@@ -94,9 +97,10 @@ export function emWidth(text, { bold = false, mono = false } = {}) {
     if (/[\p{Mn}\p{Cf}]/u.test(ch)) continue;
     // Indic scripts, Thai and Georgian run wider than Latin, and some of their vowels take room of their own.
     if (/[\u0900-\u10ff]/.test(ch)) sum += 0.75 * (bold ? 1.16 : 1);
+    else if (ch === "\ufdfd") sum += 6.5; // a whole sentence in one character
     else if (ch.codePointAt(0) >= 0x1100) sum += ch.codePointAt(0) > 0xffff ? 1.4 : 1.05;
     else if (mono) sum += 0.61;
-    else sum += (/[MW@%mw]/.test(ch) ? 0.92 : /[ilIjtf.,:;'|!()[\] ]/.test(ch) ? 0.34 : /\p{Lu}/u.test(ch) ? 0.68 : 0.56) * (bold ? 1.16 : 1);
+    else sum += (WIDE.test(ch) ? 0.95 : /[MW@%mw]/.test(ch) ? 0.92 : /[ilIjtf.,:;'|!()[\] ]/.test(ch) ? 0.34 : /\p{Lu}/u.test(ch) ? 0.68 : 0.56) * (bold ? 1.16 : 1);
   }
   return sum;
 }
