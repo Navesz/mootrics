@@ -4,3 +4,4 @@ _site/
 *.log
 .claude/
 docs/img/social.svg
+.shots/

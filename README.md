@@ -45,28 +45,33 @@ jobs:
           animal: cow
 ```
 
-**2.** Paste this in your README, with your username in place of both `YOU`s in each address:
+**2.** Paste this in your README, with your username in place of every `YOU`:
 
 ```html
-<a href="https://github.com/Navesz/mootrics">
+<a href="https://navesz.github.io/mootrics/?u=YOU">
   <picture>
     <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/YOU/YOU/mootrics/abduction-phone-light.svg">
     <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/YOU/YOU/mootrics/abduction-phone-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/YOU/YOU/mootrics/abduction-light.svg">
-    <img src="https://raw.githubusercontent.com/YOU/YOU/mootrics/abduction-dark.svg" width="100%" alt="My contribution graph as a pasture, visited by a UFO">
+    <img src="https://raw.githubusercontent.com/YOU/YOU/mootrics/abduction-dark.svg" width="100%" alt="YOU's contribution graph as a pasture, visited by a UFO">
   </picture>
 </a>
 ```
+
+Whoever clicks the picture lands on your field in the playground, with a box to type their own name. Used another theme? The playground writes the link for it.
 
 It draws as soon as you commit the workflow, then once a day. The images live on a branch called `mootrics` that always holds a single commit, so your history does not fill up with "update stats".
 
 ## Themes
 
-| `mars` with sheep | `arcade` with pigs |
-|---|---|
-| <picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-mars-light.svg"><img src="docs/img/theme-mars-dark.svg" alt="The Mars theme"></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-arcade-light.svg"><img src="docs/img/theme-arcade-dark.svg" alt="The Arcade theme"></picture> |
-| **`winter` with capybaras** | **`pocket` with cows** |
-| <picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-winter-light.svg"><img src="docs/img/theme-winter-dark.svg" alt="The Winter theme"></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-pocket-light.svg"><img src="docs/img/theme-pocket-dark.svg" alt="The Pocket theme"></picture> |
+Click one to open it in the playground.
+
+<p align="center">
+<a href="https://navesz.github.io/mootrics/?theme=mars&amp;animal=sheep"><picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-mars-phone-light.svg"><img src="docs/img/theme-mars-phone-dark.svg" width="410" alt="mars with sheep"></picture></a>
+<a href="https://navesz.github.io/mootrics/?theme=arcade&amp;animal=pig"><picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-arcade-phone-light.svg"><img src="docs/img/theme-arcade-phone-dark.svg" width="410" alt="arcade with pigs"></picture></a>
+<a href="https://navesz.github.io/mootrics/?theme=winter&amp;animal=capybara"><picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-winter-phone-light.svg"><img src="docs/img/theme-winter-phone-dark.svg" width="410" alt="winter with capybaras"></picture></a>
+<a href="https://navesz.github.io/mootrics/?theme=pocket"><picture><source media="(prefers-color-scheme: light)" srcset="docs/img/theme-pocket-phone-light.svg"><img src="docs/img/theme-pocket-phone-dark.svg" width="410" alt="pocket with cows"></picture></a>
+</p>
 
 Any of these goes with any animal. The capybara does not mind being abducted.
 
@@ -122,13 +127,14 @@ Everything goes under `with:` in the workflow. All of it is optional.
 | `herd` | `7` | How many animals graze, one on each of your busiest days, 1 to 10 |
 | `speed` | `1` | From `0.5` (calm) to `2` (panic) |
 | `panels` | `abduction` | `abduction`, `rhythm`, `herd`, `stars`, or `all`. In the observatory: `stars`, `rhythm` or `herd`, starting from `stars` |
-| `title` | your login | Name on the scoreboard |
+| `title` | your login | Name on the scoreboard. Since v1.1.0 it can be in any alphabet: a name the pixel font cannot spell is set in the reader's own font. The pixel font leaves emoji out |
 | `headline` | | A sentence about you, on the `stars` image |
+| `subline` | your top languages | The small line under the headline, in the `observatory`. Since v1.1.0 |
 | `exclude` | | Repositories to leave out, comma separated |
 | `colors` | | Your own colours over the theme: `beam=#ff00aa, barn=#224488` |
 | `shading` | `even` | `even` gives each shade of green a quarter of your active days, so one huge day does not leave the rest of the field bare. `github` copies the shades on your profile |
 | `user` | repository owner | Draw somebody else |
-| `branch` | `mootrics` | Where the images go. The branch is replaced on every run |
+| `branch` | `mootrics` | Where the images go. The branch is replaced on every run, so give it a name nothing else uses. Since v1.1.0, if it holds anything mootrics did not draw, the run stops and leaves it alone |
 | `token` | the workflow's own | Rarely needed. The default already reads public data and saves the images |
 
 <details>

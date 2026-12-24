@@ -47,14 +47,19 @@
     </fieldset>
     <fieldset class="words"><legend>Words (optional)</legend>
       <label>Name to show<input id="title" maxlength="40"></label>
-      <label>Headline, for the repositories image<input id="headline" maxlength="100"></label>
+      <label>Headline, for Repositories<input id="headline" maxlength="100"></label>
+      <label id="subline-row" hidden>Small line under the headline<input id="subline" maxlength="80" placeholder="your top languages"></label>
     </fieldset>
   </section>
 
   <section class="install">
     <h2>Put it on your profile</h2>
     <ol>
-      <li><p>You need a public repository with the same name as your username. <a id="new-repo" href="https://github.com/new" target="_blank" rel="noopener">Create it</a> with a README if you do not have one.</p></li>
+      <li id="repo" data-state="unknown">
+        <p class="unknown">You need a public repository with the same name as your username. <a data-new-repo href="https://github.com/new" target="_blank" rel="noopener">Create it</a> with a README if you do not have one.</p>
+        <p class="missing">You do not have a public repository called <strong data-repo></strong> yet. It is the one GitHub shows on your profile. <a data-new-repo href="https://github.com/new" target="_blank" rel="noopener">Create it</a> with a README, then come back for step 2.</p>
+        <p class="ready">Your profile repository is ready: <a id="repo-link" data-repo target="_blank" rel="noopener"></a>.</p>
+      </li>
       <li><p>Add this workflow. <a id="new-file" target="_blank" rel="noopener">Open it on GitHub, already filled in</a>, and commit. It draws right away and then once a day.</p>
         <div class="code"><button type="button" data-copy="workflow">Copy</button><pre id="workflow" tabindex="0"></pre></div></li>
       <li><p>Paste this in your README. Phones and light mode get their own image.</p>

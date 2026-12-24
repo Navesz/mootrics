@@ -50,6 +50,9 @@ const NARROW = {
   "?": [4, "###....#.##......#.."], "_": [4, "................####"], "#": [5, ".#.#.#####.#.#.#####.#.#."],
   "&": [5, ".##..#....#.#.##..#..##.#"], "@": [5, ".###.#.###.#.###....####."], "*": [3, "#.#.#.#.#......"],
   "=": [3, "...###...###..."], "\u00b7": [1, "..#.."], "|": [1, "#####"], "\u2026": [5, "....................#.#.#"],
+  '"': [3, "#.##.#........."], "$": [5, ".#####.#...###...#.#####."], ";": [2, "...#...##."], "~": [5, "......#...#.#.#...#......"],
+  "<": [3, "..#.#.#...#...#"], ">": [3, "#...#...#.#.#.."], "[": [2, "###.#.#.##"], "]": [2, "##.#.#.###"], "\\": [3, "#..#...#...#..#"],
+  "^": [3, ".#.#.#........."], "`": [2, "#..#......"], "{": [3, ".##.#.#...#..##"], "}": [3, "##..#...#.#.##."],
 };
 
 const glyph = (ch) => {
@@ -57,10 +60,31 @@ const glyph = (ch) => {
   return NARROW[ch] ?? null;
 };
 
-/** Folds accents and drops what the font cannot draw, so "Zoë" becomes "ZOE" and never a hole. */
+/** Letters Unicode does not split into a base and an accent, and the punctuation word processors swap in. */
+const SAME = {
+  "Ł": "L", "Ø": "O", "Æ": "AE", "Œ": "OE", "Đ": "D", "Ð": "D", "Þ": "TH", "ẞ": "SS", "Ħ": "H", "Ŧ": "T",
+  "\u2018": "'", "\u2019": "'", "\u02bb": "'", "\u02bc": "'", "\u201c": '"', "\u201d": '"', "\u00ab": '"', "\u00bb": '"',
+  "\u2010": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-", "\u2022": "\u00b7", "\u2044": "/", "\u00d7": "X",
+};
+
+/** Capitals without accents. NFKD would turn an ellipsis into three dots, and a trade mark into two letters of the name. */
+const fold = (text) => [...String(text ?? "").replace(/[^\u2026\u2120\u2122]+/g, (s) => s.normalize("NFKD")).replace(/\p{Mark}/gu, "").toUpperCase()]
+  .map((ch) => SAME[ch] ?? ch).join("");
+
+/** Folds accents and drops what the font cannot draw, so "Zoë 🐄" becomes "ZOE". Ask `spells` first when it is a name. */
 export function toPixelText(text) {
-  const folded = String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
-  return [...folded].filter((ch) => glyph(ch)).join("").replace(/\s+/g, " ").trim();
+  return [...fold(text).replace(/\s+/g, " ")].filter((ch) => glyph(ch)).join("").replace(/ +/g, " ").trim();
+}
+
+/**
+ * Whether the font has every letter and digit of a text. Half a name is worse than another font.
+ * A currency or maths sign that touches a letter is standing in for one. Any other sign is an ornament.
+ */
+export function spells(text) {
+  const chars = [...fold(text)];
+  const lost = (ch, i) => !glyph(ch) && (/[\p{L}\p{N}]/u.test(ch) ||
+    (/[\p{Sc}\p{Sm}]/u.test(ch) && /[\p{L}\p{N}]/u.test(`${chars[i - 1] ?? ""}${chars[i + 1] ?? ""}`)));
+  return toPixelText(text) !== "" && !chars.some(lost);
 }
 
 export function textWidth(text, px = P) {

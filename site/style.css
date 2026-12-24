@@ -1,6 +1,7 @@
 :root { --ui:#070a1e; --line:#2b3170; --text:#fff; --muted:#a3abdc; --accent:#8dff8a; --accent2:#ffd84d; --sky0:#0b1030; --sky1:#1e2459; --on-accent:#070a1e;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--ui); color: var(--text); font: 17px/1.55 var(--sans); }
 a { color: var(--accent); text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
@@ -10,7 +11,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .mark svg { height: 20px; width: auto; display: block; }
 .star { border: 2px solid var(--accent); padding: 7px 14px; text-decoration: none; font-weight: 600; font-size: 15px; }
 .star:hover { background: var(--accent); color: var(--on-accent); }
-h1 { font-size: clamp(28px, 4.7vw, 46px); line-height: 1.12; letter-spacing: -.02em; margin: 34px 0 24px; text-wrap: balance; }
+h1 { font-size: clamp(28px, 4.7vw, 46px); line-height: 1.12; letter-spacing: -.02em; margin: 34px 0 24px; text-wrap: balance; overflow-wrap: anywhere; }
 h2 { font-size: 26px; letter-spacing: -.01em; margin: 0 0 8px; }
 form { display: flex; align-items: stretch; border: 2px solid var(--accent); max-width: 620px; }
 form:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
@@ -53,6 +54,10 @@ ol { padding-left: 1.3em; margin: 0; }
 li { margin-top: 22px; }
 li::marker { color: var(--accent); font-weight: 700; }
 li p { margin: 0 0 10px; max-width: 68ch; }
+#repo:not([data-state=unknown]) .unknown, #repo:not([data-state=missing]) .missing, #repo:not([data-state=ready]) .ready { display: none; }
+#repo .missing { border: 2px solid var(--accent); padding: 12px 16px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+#repo[data-state=ready], #repo[data-state=ready]::marker { color: var(--muted); }
+#repo a, #repo strong { overflow-wrap: anywhere; }
 .code { position: relative; }
 .code button { position: absolute; top: 10px; right: 10px; padding: 7px 14px; font-size: 14px; }
 pre { margin: 0; padding: 16px; border: 2px solid var(--line); font: 13.5px/1.55 var(--mono); overflow: auto; max-height: 340px; background: color-mix(in srgb, var(--sky1) 28%, var(--ui)); }
@@ -64,7 +69,7 @@ footer p { max-width: 80ch; margin: 0 0 8px; }
   form { flex-wrap: wrap; }
   form button { width: 100%; padding: 13px; }
   h1 { margin-top: 18px; }
-  h1 br { display: none; }
+  h1:not(.guest) br { display: none; }
   .code button { position: static; margin-bottom: 8px; padding: 10px 18px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

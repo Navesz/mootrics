@@ -5,9 +5,9 @@ import { OPTIONS, PANELS, buildModel, parseOptions, sampleProfile, snippet } fro
 import { streaks } from "../src/model.js";
 import { pickDays } from "../src/panels/abduction.js";
 import { splitHerd } from "../src/panels/herd.js";
-import { fitText, textWidth, toPixelText } from "../src/pixel.js";
+import { _font, fitText, spells, textWidth, toPixelText } from "../src/pixel.js";
 import { THEMES, colorNames, resolveTheme } from "../src/themes.js";
-import { emWidth, wrap } from "../src/util.js";
+import { capitals, emWidth, wrap } from "../src/util.js";
 import { Timeline } from "../src/timeline.js";
 
 test("action.yml offers exactly the options the code reads", () => {
@@ -21,6 +21,11 @@ test("action.yml offers exactly the options the code reads", () => {
   }
 });
 
+test("the package depends on nothing", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.keys(manifest).filter((key) => /dependencies/i.test(key)), []);
+});
+
 test("options say what is wrong", () => {
   assert.throws(() => parseOptions({ theme: "moon" }), /"moon" is not one of pasture/);
   assert.throws(() => parseOptions({ herd: "99" }), /from 1 to 10/);
@@ -29,6 +34,15 @@ test("options say what is wrong", () => {
   assert.throws(() => parseOptions({ themes: "mars" }), /Unknown option "themes"/);
   assert.deepEqual(parseOptions({ colors: "beam=#f0a, barn=#224488" }).colors, { beam: "#f0a", barn: "#224488" });
   assert.deepEqual(parseOptions({ panels: "all" }).panels, PANELS);
+});
+
+test("colours can be separated the way people type them", () => {
+  const both = { beam: "#ff00aa", barn: "#224488" };
+  for (const typed of ["beam=#ff00aa, barn=#224488", "beam=#ff00aa barn=#224488", "beam: #ff00aa  barn: #224488", "beam = #ff00aa\nbarn = #224488\n", "beam=#ff00aa; barn=#224488;"]) {
+    assert.deepEqual(parseOptions({ colors: typed }).colors, both, typed);
+  }
+  assert.throws(() => parseOptions({ colors: "beam=#ff00aa barn=blue" }), /"barn" needs a hex colour like #ff00aa, not "blue"/);
+  assert.throws(() => parseOptions({ colors: "beam" }), /"beam" needs a hex colour like #ff00aa\./);
 });
 
 test("a theme only offers what it can draw", () => {
@@ -97,6 +111,33 @@ test("pixel text folds accents, drops the undrawable and fits its slot", () => {
   assert.equal(fitText("whatthefuck.is-this", 130), "WHATTHEFUC\u2026");
 });
 
+test("the pixel font keeps every letter it can spell, and knows when it cannot", () => {
+  const same = {
+    "Łukasz Ørsted": "LUKASZ ORSTED", "Æther Đorđe": "AETHER DORDE", "Þóra Œuvre": "THORA OEUVRE", "Straße": "STRASSE",
+    "Ngô Đình Việt": "NGO DINH VIET", "Işık İnce": "ISIK INCE", "Seán O\u2019Brien \u2013 dev": "SEAN O'BRIEN - DEV", "\u{1d543}\u{1d556}\u{1d560}": "LEO",
+    "½ Dev": "1/2 DEV", "Acme™": "ACME", "Ada × Bob": "ADA X BOB",
+  };
+  for (const [name, drawn] of Object.entries(same)) {
+    assert.equal(toPixelText(name), drawn);
+    assert.ok(spells(name), name);
+  }
+  for (const name of ["Владимир Smith", "山田 Taro", "محمد", "Γιώργος", "김민준", "\u{1F404}", " ", ""]) assert.ok(!spells(name), name);
+  for (const name of ["€uro Dev", "₿itcoin Dan", "M₿", "∆nna", "C♯ Dev"]) assert.ok(!spells(name), `${name}: a sign that stands for a letter`);
+  for (const name of ["Zoë \u{1F404}", "☆ Ana ☆", "Ana \u2192 Bob", "Ana♥"]) assert.ok(spells(name), `${name}: losing an ornament does not spoil a name`);
+});
+
+test("the pixel font has every character on a keyboard, five rows each", () => {
+  for (let code = 33; code < 127; code++) assert.equal(toPixelText(String.fromCharCode(code)).length, 1, String.fromCharCode(code));
+  for (const [ch, bits] of Object.entries(_font.GLYPHS)) assert.match(bits, /^[#.]{25}$/, ch);
+  for (const [ch, [w, bits]] of Object.entries(_font.NARROW)) assert.ok(bits.length === w * 5 && /^[#.]+$/.test(bits), ch);
+});
+
+test("capitals leave alone the scripts that have none to show", () => {
+  assert.equal(capitals("Владимир straße"), "ВЛАДИМИР STRASSE");
+  assert.equal(capitals("გიორგი"), "გიორგი");
+  assert.equal(capitals("Γιώργος"), "ΓΙΩΡΓΟΣ");
+});
+
 test("long text wraps to two lines that fit, with or without spaces", () => {
   for (const text of ["one two three four five six seven eight nine ten eleven twelve", "x".repeat(200), "\u79c1\u306f\u30a6\u30a7\u30d6\u88fd\u54c1".repeat(9), ""]) {
     const lines = wrap(text, 12);
@@ -112,7 +153,7 @@ test("the first frame is the poster, not a blank start", () => {
   assert.match(tl.css(), /\.k0\{transform:translate\(50px,0px\);opacity:1;animation:k0 10s linear -5s infinite\}/);
 });
 
-test("the README block covers phones and light mode, and links home", () => {
+test("the README block covers phones and light mode", () => {
   const html = snippet("octocat", ["abduction"]);
   for (const f of ["-phone-light", "-phone-dark", "-light", "-dark"]) assert.ok(html.includes(`octocat/octocat/mootrics/abduction${f}.svg`));
   assert.match(html, /alt="octocat's contribution graph/);

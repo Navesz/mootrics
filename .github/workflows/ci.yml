@@ -19,3 +19,21 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
       - run: npm run demo
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Installed here and nowhere else: the package itself has no dependencies.
+      - run: npm install --no-save --no-package-lock playwright@1.66.1
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: node --test scripts/browsers.mjs
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: what-the-browsers-drew
+          path: .shots
+          include-hidden-files: true

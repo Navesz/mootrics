@@ -67,6 +67,53 @@ test("hostile or unusual names cannot break the image", () => {
   }
 });
 
+const NAMES = ["Łukasz Ørsted", "Владимир", "山田太郎", "محمد عبد الله", "დავით", "अमिताभ बच्चन", "\u{1F404}", "Владимир Smith"];
+
+test("a name is drawn whole or in another font, never with letters missing", () => {
+  const draw = (name) => everyLook({ ...sampleProfile(), name }, { title: name });
+  for (const name of NAMES) {
+    for (const [file, svg] of draw(name)) {
+      assertHealthy(svg, `${name}/${file}`);
+      assert.doesNotMatch(svg, / d=""/, `${name}/${file}: something was left undrawn`);
+    }
+  }
+  const pasture = (name) => Object.fromEntries(draw(name).filter(([file]) => /^pasture\/(stars|abduction)/.test(file)));
+  for (const [name, whole] of [["Владимир Smith", "ВЛАДИМИР SMITH"], ["€uro Dev", "€URO DEV"]]) {
+    for (const [file, svg] of Object.entries(pasture(name))) assert.ok(svg.includes(`>${whole}</text>`), `${name}/${file}`);
+  }
+  // Everything but the accessible label, which keeps the name as it is written.
+  const art = (svg) => svg.slice(svg.indexOf("<defs>"));
+  const [stroked, plain] = [pasture("Łukasz Ørsted"), pasture("Lukasz Orsted")];
+  for (const file of Object.keys(plain)) assert.equal(art(stroked[file]), art(plain[file]), file);
+});
+
+test("a title or a name with nothing to draw falls back to the login", () => {
+  // The last three are what people put in a profile to show no name at all: two Hangul fillers and a blank Braille cell.
+  for (const blank of ["\u200b\u0007", "\u3164", "\u115f\u1160", "\u2800 \u2800"]) {
+    const profile = { ...sampleProfile(), name: blank };
+    const known = { ...sampleProfile(), name: null };
+    assert.deepEqual(everyLook(profile, { title: blank }), everyLook(known), JSON.stringify(blank));
+  }
+  const padded = everyLook({ ...sampleProfile(), name: "\u3164Ana\u3164" });
+  assert.deepEqual(padded, everyLook({ ...sampleProfile(), name: "Ana" }), "a blank beside a name is no part of it");
+});
+
+test("a shortened name keeps its ellipsis at the end, whichever way it is read", () => {
+  const name = "عبد الرحمن ".repeat(9).trim();
+  for (const [file, svg] of everyLook({ ...sampleProfile(), name }, { title: name })) {
+    const cut = svg.match(/<text [^>]*>[^<]*\u2026<\/text>/g) ?? [];
+    if (/stars|abduction/.test(file)) assert.equal(cut.length, 1, file);
+    for (const text of cut) assert.match(text, / direction="rtl" text-anchor="end"/, file);
+  }
+});
+
+test("the observatory shows your own line instead of the languages when you write one", () => {
+  const hero = (subline) => renderAll(sampleProfile(), { theme: "observatory", subline })["stars-dark.svg"];
+  assert.ok(hero("a bias for shipping & cows").includes(">a bias for shipping &amp; cows<"));
+  assert.ok(hero("").includes(">TypeScript \u00b7 "));
+  assertHealthy(hero("w".repeat(300)), "a very long line");
+});
+
 test("the same data always draws the same image", () => {
   const now = Date.UTC(2026, 11, 20);
   assert.deepEqual(everyLook(sampleProfile(), {}, { now }), everyLook(sampleProfile(), {}, { now }));

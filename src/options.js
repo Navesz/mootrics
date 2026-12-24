@@ -19,6 +19,7 @@ export const OPTIONS = {
   shading: { type: "choice", values: ["even", "github"], default: "even", about: "even ranks your active days so one huge day does not leave the field bare; github copies the site's shades." },
   title: { type: "text", default: "", about: "Name on the scoreboard. Defaults to the login." },
   headline: { type: "text", default: "", about: "One sentence about you, shown on the stars panel." },
+  subline: { type: "text", default: "", about: "The small line under the headline in the observatory. Defaults to your top languages." },
   exclude: { type: "names", default: [], about: "Repositories to leave out, comma separated." },
   colors: { type: "colors", default: {}, about: "Your own colours over the theme, such as beam=#ff00aa, barn=#224488." },
 };
@@ -53,9 +54,11 @@ export function parseOptions(raw = {}) {
       out[key] = key === "herd" ? Math.round(n) : n;
     }
     if (spec.type === "colors") {
-      const pairs = typeof value === "object" ? Object.entries(value) : split(value).map((p) => p.split(/[=:]/).map((s) => s.trim()));
+      // Commas, new lines or plain spaces: a space only separates when another name follows it.
+      const pairs = typeof value === "object" ? Object.entries(value)
+        : String(value).split(/[,;\n]|\s+(?=\w+\s*[=:])/).map((p) => p.trim()).filter(Boolean).map((p) => p.split(/[=:]/).map((s) => s.trim()));
       out[key] = Object.fromEntries(pairs.map(([name, hex]) => {
-        if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex ?? "")) throw new Error(`colors: "${name}" needs a hex colour like #ff00aa.`);
+        if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex ?? "")) throw new Error(`colors: "${name}" needs a hex colour like #ff00aa${hex ? `, not "${hex}"` : ""}.`);
         return [name, hex];
       }));
     }

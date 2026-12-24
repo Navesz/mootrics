@@ -42,4 +42,6 @@ A theme can also bring its own drawing code. `observatory` does: it lists the im
 
 ## Pull requests
 
+CI also opens the images and the playground in Chromium, Firefox and WebKit. The top of [`scripts/browsers.mjs`](scripts/browsers.mjs) says how to run that yourself, which you rarely need.
+
 Put a picture of the result in the pull request, dark and light. Run `node scripts/assets.mjs` if you changed how something existing looks, so the README stays true.

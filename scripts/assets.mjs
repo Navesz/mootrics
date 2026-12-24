@@ -8,9 +8,10 @@ const now = Date.UTC(2026, 11, 20);
 const draw = (options) => renderAll(sampleProfile(), options, { now });
 mkdirSync("docs/img", { recursive: true });
 for (const [name, svg] of Object.entries(draw({ panels: "all" }))) writeFileSync(`docs/img/${name}`, svg);
-for (const [theme, animal] of [["mars", "sheep"], ["arcade", "pig"], ["winter", "capybara"], ["pocket", "cow"]]) {
-  const files = draw({ theme, animal });
-  for (const mode of ["dark", "light"]) writeFileSync(`docs/img/theme-${theme}-${mode}.svg`, files[`abduction-${mode}.svg`]);
+// The close-up is the one that reads at half the width of a README. The scoreboard carries the caption.
+for (const [theme, animal, herd] of [["mars", "sheep", "sheep"], ["arcade", "pig", "pigs"], ["winter", "capybara", "capybaras"], ["pocket", "cow", "cows"]]) {
+  const files = draw({ theme, animal, title: `${theme} with ${herd}` });
+  for (const mode of ["dark", "light"]) writeFileSync(`docs/img/theme-${theme}-phone-${mode}.svg`, files[`abduction-phone-${mode}.svg`]);
 }
 for (const [name, svg] of Object.entries(draw({ theme: "observatory", panels: "all" }))) writeFileSync(`docs/img/observatory-${name}`, svg);
 

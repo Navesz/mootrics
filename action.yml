@@ -41,6 +41,10 @@ inputs:
     description: "One sentence about you, shown on the stars panel."
     required: false
     default: ""
+  subline:
+    description: "The small line under the headline in the observatory. Defaults to your top languages."
+    required: false
+    default: ""
   exclude:
     description: "Repositories to leave out, comma separated."
     required: false
@@ -50,7 +54,7 @@ inputs:
     required: false
     default: ""
   branch:
-    description: "Branch that holds the images. It is replaced on every run, so give it a name nothing else uses."
+    description: "Branch that holds the images. It is replaced on every run, so give it a name nothing else uses. If it holds anything mootrics did not draw, the run stops and leaves it alone."
     required: false
     default: "mootrics"
   token:

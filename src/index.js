@@ -7,6 +7,7 @@ import { renderRhythm } from "./panels/rhythm.js";
 import { renderStars } from "./panels/stars.js";
 import { resolveTheme } from "./themes.js";
 
+export { SITE, fieldUrl, newFileUrl, snippet, workflow } from "./install.js";
 export { buildModel } from "./model.js";
 export { OPTIONS, PANELS, panelsOf, parseOptions } from "./options.js";
 export { sampleProfile } from "./sample.js";
@@ -37,24 +38,4 @@ export function renderAll(raw, rawOptions = {}, { now } = {}) {
     for (const v of VARIANTS) files[`${name}${v.suffix}.svg`] = renderPanel(name, model, options, v);
   }
   return files;
-}
-
-const ALT = {
-  abduction: (u) => `${u}'s contribution graph as a pasture, visited by a UFO`,
-  rhythm: (u) => `${u}'s weekly contributions`,
-  herd: (u) => `${u}'s most used languages`,
-  stars: (u) => `${u}'s repositories as a constellation`,
-};
-
-/** The block to paste in a README. Phones and light mode each get their own file. */
-export function snippet(login, panels, { branch = "mootrics", repo = login } = {}) {
-  const base = `https://raw.githubusercontent.com/${login}/${repo}/${branch}`;
-  return panels.map((p) => `<a href="https://github.com/Navesz/mootrics">
-  <picture>
-    <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="${base}/${p}-phone-light.svg">
-    <source media="(max-width: 600px)" srcset="${base}/${p}-phone-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="${base}/${p}-light.svg">
-    <img src="${base}/${p}-dark.svg" width="100%" alt="${ALT[p](login)}">
-  </picture>
-</a>`).join("\n\n");
 }
