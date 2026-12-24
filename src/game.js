@@ -22,6 +22,8 @@ export const RULES = {
   hold: 23, slip: 30, string: 48, drag: 2.6, charge: 0.12, jam: 1.2, lift: 640, crowd: 1.2,
   /** The dog leaps this high. `gap` is how close to the beam it has to be, and `crouch` the warning it gives. */
   reach: 56, gap: 24, crouch: 0.3, air: 0.42, run: 155, trot: 65, awake: 1.25, proud: 1.6,
+  /** Holding on where it has just bitten costs a second bite. The dog then sits for as long as the heaviest lift needs. */
+  spot: 40, smug: 3,
 };
 
 /** One field for everybody: the same year on a phone and on a desktop, or a score would mean nothing. */
@@ -71,21 +73,28 @@ export function plant(model) {
 /** How far an animal in this row travels to the hatch, from where its feet are. */
 export const climb = (row) => RULES.sky + row * CELL + TILE - 16;
 
+/** The one animal that carries the most, and among equals the one from the busiest day. There is none when they are all worth the same. */
+function golden(herd) {
+  const day = (h) => Math.max(...h.days.map((d) => d.count));
+  const [first] = [...herd].sort((a, b) => b.count - a.count || day(b) - day(a) || (a.date < b.date ? 1 : -1));
+  return herd.some((h) => h.count < first.count) ? first : null;
+}
+
 export function newRound(field) {
   const rand = mulberry32(hashString(`${field.login}:round`));
-  const most = Math.max(...field.herd.map((h) => h.count), 1);
+  const prize = golden(field.herd);
   const herd = field.herd.map((h) => ({
     x: h.col * CELL + TILE / 2, u: 0, row: h.row, alt: 0, v: 0, t: 0, state: "graze",
     count: h.count, date: h.date,
     /** The more of the year it carries, next to the rest of the herd, the harder it is to lift. Most of them are light. */
-    mass: 1 + 1.1 * (field.herd.filter((o) => o.count < h.count).length / field.herd.length) ** 2, prize: h.count === most,
+    mass: 1 + 1.1 * (field.herd.filter((o) => o.count < h.count).length / field.herd.length) ** 2, prize: h === prize,
     flip: rand() > 0.5, beat: rand(),
   }));
   const start = herd.length ? herd[Math.floor(herd.length * 0.3)].x : field.width / 2;
   return {
     field, herd, taken: 0, time: RULES.seconds, clock: 0, phase: "ready",
     ship: { x: clamp(start - 90, 40, field.width - 40), v: 0, power: 0, jam: 0, load: 0 },
-    dog: { x: field.width * 0.72, v: 0, row: 3, mood: "run", t: 0 },
+    dog: { x: field.width * 0.72, v: 0, row: 3, mood: "run", t: 0, won: null, rest: 0 },
     stats: { lifts: 0, dropped: 0, bitten: 0, close: 0, haul: 0 },
     events: [],
   };
@@ -214,12 +223,13 @@ export function step(round, input, dt = 1 / 120) {
         ship.power = 0;
         say("bite", { animal: lowest });
         for (const a of up) drop(a, "bitten");
-        Object.assign(dog, { mood: "proud", t: 0 });
+        const again = dog.won !== null && Math.abs(ship.x - dog.won) < RULES.spot;
+        Object.assign(dog, { mood: "proud", t: 0, won: again ? null : ship.x, rest: again ? RULES.smug : RULES.proud });
       } else if (lowest && under) { round.stats.close++; say("close", { animal: lowest }); }
     }
     if (dog.mood === "leap" && dog.t > RULES.crouch + RULES.air) Object.assign(dog, { mood: "run", t: 0 });
   } else if (dog.mood === "proud") {
-    if (dog.t > RULES.proud) Object.assign(dog, { mood: "run", t: 0 });
+    if (dog.t > dog.rest) Object.assign(dog, { mood: "run", t: 0 });
   } else if (under && lowest && lowest.alt < RULES.reach + 60 && !lowest.close) {
     lowest.close = true;
     Object.assign(dog, { mood: "leap", t: 0, bit: false });

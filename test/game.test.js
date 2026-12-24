@@ -150,6 +150,34 @@ test("the dog pulls down what hangs low, and only snaps at what is out of reach"
   assert.equal(missed.stats.close, 1);
 });
 
+test("one animal is golden at most: the one that carries the most, or none when they are all worth the same", () => {
+  for (const [name, raw] of Object.entries(FIELDS)) {
+    const { herd } = newRound(fieldOf(raw));
+    const [most, least] = [Math.max, Math.min].map((pick) => pick(...herd.map((a) => a.count)));
+    const gold = herd.filter((a) => a.prize);
+    assert.equal(gold.length, most === least ? 0 : 1, `${name}: ${gold.length} golden`);
+    if (gold.length) assert.equal(gold[0].count, most, name);
+  }
+  // Two that carry the same: the busier day decides.
+  const tie = fieldOf(FIELDS.sample);
+  tie.herd.forEach((h, i) => Object.assign(h, { count: i < 2 ? 50 : 9, days: [{ count: i === 1 ? 30 : 8 }] }));
+  assert.equal(newRound(tie).herd.findIndex((a) => a.prize), 1);
+});
+
+test("somebody who never moves still gets something soon, and never much", () => {
+  for (const [name, raw] of Object.entries(FIELDS)) {
+    const field = fieldOf(raw);
+    for (const { x } of newRound(field).herd) {
+      const round = newRound(field);
+      round.ship.x = x;
+      const { t } = run(round, { aim: x, beam: true }, (r) => r.taken > 0, 10);
+      assert.ok(t < 8, `${name}: ${t.toFixed(1)} s over ${x}`);
+      run(round, { aim: x, beam: true }, (r) => r.phase === "over", 80);
+      assert.ok(percent(round) < 30, `${name}: ${percent(round)}% over ${x}`);
+    }
+  }
+});
+
 test("the ship outruns the dog, less so at the end", () => {
   const chase = (time) => { const r = lone({ dog: 100 }); r.phase = "play"; r.time = time; r.ship.x = 800; for (let i = 0; i < 120; i++) step(r, { aim: 800, beam: true }, DT); return r.dog.v; };
   assert.ok(Math.abs(chase(40) - RULES.run) < 2);

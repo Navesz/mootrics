@@ -52,7 +52,7 @@ export function practised(seed, dt = 1 / 120) {
       const lift = 0.24 + Math.sqrt((2 * (RULES.sky + a.row * 16) * mass) / pull);
       if (fly + safe > time) continue;
       const away = Math.abs(a.x - dog.x) - RULES.gap;
-      const slack = away / (RULES.run * (time < RULES.hurry ? RULES.awake : 1)) - safe + (dog.mood === "proud" ? RULES.proud - dog.t : 0);
+      const slack = away / (RULES.run * (time < RULES.hurry ? RULES.awake : 1)) - safe + (dog.mood === "proud" ? dog.rest - dog.t : 0);
       // Nobody can read the numbers off the grass, only that it is greener here than there.
       const score = (0.5 + rand()) * (worth / (fly + lift)) * (slack > 0.1 ? 1 : slack > -0.15 ? 0.5 : 0.08);
       if (!best || score > best.score) best = { a, x: with_.reduce((sum, b) => sum + b.x, 0) / with_.length, score };
