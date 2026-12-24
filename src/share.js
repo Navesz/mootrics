@@ -12,16 +12,39 @@ const SHORTEST = 630;
 export const CARD_SCALE = 2;
 export const ADDRESS = "navesz.github.io/mootrics";
 
-/** A field with a score to beat on it. A score in an address can be made up, so it is a dare and not a record. */
+// --- dares: a score somebody sends along with a field ------------------------------------------
+// A score in an address can be made up. So the page repeats it as their word, and never as a record.
+
+/** The field with the score to beat on it. A round without a catch sends the game alone, because nobody can be dared to beat nothing. */
 export function challengeUrl(login, look, score, base = SITE) {
   const url = new URL(fieldUrl(login, { theme: look.theme, animal: look.animal }, base));
-  url.searchParams.set("beat", score);
+  if (score) url.searchParams.set("beat", score);
+  else url.searchParams.set("play", "1");
   return url.href;
 }
 /** The score in an address, or 0 when there is none that makes sense. */
 export const dareIn = (params) => (/^\d{1,7}$/.test(params.get("beat") ?? "") ? Number(params.get("beat")) : 0);
 
-export const boast = (score, login) => `I stole ${thousands(score)} ${score === 1 ? "contribution" : "contributions"} from ${login || "a made-up farm"}. Beat me:`;
+/** The same score once the field is known. More than there is to steal is not a score. */
+export const fairDare = (score, total) => (score <= total ? score : 0);
+
+const haul = (n) => `${thousands(n)} ${n === 1 ? "contribution" : "contributions"}`;
+export const boast = (score, whose) => (score ? `I stole ${haul(score)} from ${whose}. Beat me:` : `I came back from ${whose} with nothing. Your turn:`);
+
+/** What a page says to somebody who was dared, in two parts. Until the field is here (`total` is 0) nothing is said about the number. */
+export function dareLines(score, whose, total) {
+  if (!total) return [`A friend dares you to rob ${whose}.`, "Beat their score."];
+  if (score === total) return [`A friend says they took everything from ${whose}.`, "Match it."];
+  return [`A friend says they stole ${haul(score)} from ${whose}.`, "Take more."];
+}
+
+/** How a round went next to the score that was sent. There is nothing above everything, so there a tie is as good as it gets. */
+export function verdict(score, beat, total) {
+  const all = beat === total;
+  if (score > beat) return `You beat the ${thousands(beat)} you were sent.`;
+  if (score === beat) return all ? "You matched it, and nobody can take more." : `The same ${thousands(beat)} you were sent. One more wins.`;
+  return `${thousands(beat - score + (all ? 0 : 1))} short of ${all ? "matching" : "beating"} the ${thousands(beat)} you were sent.`;
+}
 
 /** The picture somebody with reduced motion gets, which is also the one a still should show. */
 export const still = (svg) => svg.replace("@media (prefers-reduced-motion:reduce){*{animation:none!important}}", "*{animation:none!important}");
