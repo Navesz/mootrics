@@ -64,11 +64,11 @@ const glyph = (ch) => {
 const SAME = {
   "Ł": "L", "Ø": "O", "Æ": "AE", "Œ": "OE", "Đ": "D", "Ð": "D", "Þ": "TH", "ẞ": "SS", "Ħ": "H", "Ŧ": "T",
   "\u2018": "'", "\u2019": "'", "\u02bb": "'", "\u02bc": "'", "\u201c": '"', "\u201d": '"', "\u00ab": '"', "\u00bb": '"',
-  "\u2010": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-", "\u2022": "\u00b7",
+  "\u2010": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-", "\u2022": "\u00b7", "\u2044": "/", "\u00d7": "X",
 };
 
-/** Capitals without accents. The ellipsis is spared: it has a glyph, and NFKD would turn it into three dots. */
-const fold = (text) => [...String(text ?? "").replace(/[^\u2026]+/g, (s) => s.normalize("NFKD")).replace(/\p{Mark}/gu, "").toUpperCase()]
+/** Capitals without accents. NFKD would turn an ellipsis into three dots, and a trade mark into two letters of the name. */
+const fold = (text) => [...String(text ?? "").replace(/[^\u2026\u2120\u2122]+/g, (s) => s.normalize("NFKD")).replace(/\p{Mark}/gu, "").toUpperCase()]
   .map((ch) => SAME[ch] ?? ch).join("");
 
 /** Folds accents and drops what the font cannot draw, so "Zoë 🐄" becomes "ZOE". Ask `spells` first when it is a name. */
@@ -76,8 +76,16 @@ export function toPixelText(text) {
   return [...fold(text).replace(/\s+/g, " ")].filter((ch) => glyph(ch)).join("").replace(/ +/g, " ").trim();
 }
 
-/** Whether the font has every letter and digit of a text. Half a name is worse than another font. */
-export const spells = (text) => toPixelText(text) !== "" && ![...fold(text)].some((ch) => !glyph(ch) && /[\p{L}\p{N}]/u.test(ch));
+/**
+ * Whether the font has every letter and digit of a text. Half a name is worse than another font.
+ * A currency or maths sign that touches a letter is standing in for one. Any other sign is an ornament.
+ */
+export function spells(text) {
+  const chars = [...fold(text)];
+  const lost = (ch, i) => !glyph(ch) && (/[\p{L}\p{N}]/u.test(ch) ||
+    (/[\p{Sc}\p{Sm}]/u.test(ch) && /[\p{L}\p{N}]/u.test(`${chars[i - 1] ?? ""}${chars[i + 1] ?? ""}`)));
+  return toPixelText(text) !== "" && !chars.some(lost);
+}
 
 export function textWidth(text, px = P) {
   const w = [...text].reduce((sum, ch) => sum + (glyph(ch)?.[0] ?? 0) + 1, 0);

@@ -115,13 +115,15 @@ test("the pixel font keeps every letter it can spell, and knows when it cannot",
   const same = {
     "Łukasz Ørsted": "LUKASZ ORSTED", "Æther Đorđe": "AETHER DORDE", "Þóra Œuvre": "THORA OEUVRE", "Straße": "STRASSE",
     "Ngô Đình Việt": "NGO DINH VIET", "Işık İnce": "ISIK INCE", "Seán O\u2019Brien \u2013 dev": "SEAN O'BRIEN - DEV", "\u{1d543}\u{1d556}\u{1d560}": "LEO",
+    "½ Dev": "1/2 DEV", "Acme™": "ACME", "Ada × Bob": "ADA X BOB",
   };
   for (const [name, drawn] of Object.entries(same)) {
     assert.equal(toPixelText(name), drawn);
     assert.ok(spells(name), name);
   }
   for (const name of ["Владимир Smith", "山田 Taro", "محمد", "Γιώργος", "김민준", "\u{1F404}", " ", ""]) assert.ok(!spells(name), name);
-  assert.ok(spells("Zoë \u{1F404}"), "losing an emoji does not spoil a name");
+  for (const name of ["€uro Dev", "₿itcoin Dan", "M₿", "∆nna", "C♯ Dev"]) assert.ok(!spells(name), `${name}: a sign that stands for a letter`);
+  for (const name of ["Zoë \u{1F404}", "☆ Ana ☆", "Ana \u2192 Bob", "Ana♥"]) assert.ok(spells(name), `${name}: losing an ornament does not spoil a name`);
 });
 
 test("the pixel font has every character on a keyboard, five rows each", () => {
