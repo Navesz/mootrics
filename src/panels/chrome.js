@@ -4,8 +4,10 @@ import { capitals, clamp, clip, emWidth, esc, isCursive, reading } from "../util
 export const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 const BOLD = { bold: true };
+/** Letters and signs that are blank by design. A profile name is made of them when somebody wants to show none. */
+const BLANK = /[\u115f\u1160\u3164\uffa0\u2800]/g;
 /** The first of these that puts any ink on the page. */
-export const pickName = (...names) => names.map((n) => String(n ?? "").trim()).find((n) => /[\p{L}\p{N}\p{P}\p{S}]/u.test(n)) ?? "?";
+export const pickName = (...names) => names.map((n) => String(n ?? "").replace(BLANK, " ").trim()).find((n) => /[\p{L}\p{N}\p{P}\p{S}]/u.test(n)) ?? "?";
 
 /**
  * Somebody's name in a slot `room` wide, at the largest pixel size that fits. When the pixel font

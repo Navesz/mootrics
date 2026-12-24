@@ -78,16 +78,24 @@ test("a name is drawn whole or in another font, never with letters missing", () 
     }
   }
   const pasture = (name) => Object.fromEntries(draw(name).filter(([file]) => /^pasture\/(stars|abduction)/.test(file)));
-  for (const [file, svg] of Object.entries(pasture("Владимир Smith"))) assert.ok(svg.includes(">ВЛАДИМИР SMITH</text>"), file);
+  for (const [name, whole] of [["Владимир Smith", "ВЛАДИМИР SMITH"], ["€uro Dev", "€URO DEV"]]) {
+    for (const [file, svg] of Object.entries(pasture(name))) assert.ok(svg.includes(`>${whole}</text>`), `${name}/${file}`);
+  }
   // Everything but the accessible label, which keeps the name as it is written.
   const art = (svg) => svg.slice(svg.indexOf("<defs>"));
   const [stroked, plain] = [pasture("Łukasz Ørsted"), pasture("Lukasz Orsted")];
   for (const file of Object.keys(plain)) assert.equal(art(stroked[file]), art(plain[file]), file);
 });
 
-test("a title with nothing to draw falls back to the login", () => {
-  const files = (title) => renderAll(sampleProfile(), { title, panels: "abduction" });
-  assert.deepEqual(files("\u200b\u0007"), files(""));
+test("a title or a name with nothing to draw falls back to the login", () => {
+  // The last three are what people put in a profile to show no name at all: two Hangul fillers and a blank Braille cell.
+  for (const blank of ["\u200b\u0007", "\u3164", "\u115f\u1160", "\u2800 \u2800"]) {
+    const profile = { ...sampleProfile(), name: blank };
+    const known = { ...sampleProfile(), name: null };
+    assert.deepEqual(everyLook(profile, { title: blank }), everyLook(known), JSON.stringify(blank));
+  }
+  const padded = everyLook({ ...sampleProfile(), name: "\u3164Ana\u3164" });
+  assert.deepEqual(padded, everyLook({ ...sampleProfile(), name: "Ana" }), "a blank beside a name is no part of it");
 });
 
 test("a shortened name keeps its ellipsis at the end, whichever way it is read", () => {
