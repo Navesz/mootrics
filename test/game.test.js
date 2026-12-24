@@ -30,7 +30,14 @@ function run(round, input, done, limit = 60) {
   assert.ok(t < limit, "it never happened");
   return { t, events, types: events.map((e) => e.type) };
 }
-const play = (field, pilot) => { const round = newRound(field); run(round, pilot, (r) => r.phase === "over", 80); return round; };
+/** Plays a whole round. `wait` is the longest stretch without taking anything. */
+function play(field, pilot) {
+  const round = newRound(field);
+  const { t, events } = run(round, pilot, (r) => r.phase === "over", 80);
+  const marks = [0, ...events.filter((e) => e.type === "taken").map((e) => e.at), t];
+  round.wait = Math.max(...marks.slice(1).map((at, i) => at - marks[i]));
+  return round;
+}
 const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 
 test("the herd carries the whole year between its animals, whatever the year was like", () => {
@@ -195,17 +202,21 @@ test("one finger flies and beams", () => {
 test("a careless round takes about a third of the year, a practised one most of it", (t) => {
   const seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
   const all = { masher: [], careless: [], practised: [] };
+  const waits = { masher: [], careless: [], practised: [] };
   for (const name of ["sample", "dense", "one wild day"]) {
     const field = fieldOf(FIELDS[name]);
     for (const [who, pilot] of Object.entries({ masher, careless, practised })) {
       const rounds = seeds.map((seed) => play(field, pilot(seed)));
       const scores = rounds.map(percent);
       all[who].push(...scores);
+      waits[who].push(...rounds.map((r) => r.wait));
       t.diagnostic(`${name.padEnd(13)}${who.padEnd(10)} ${scores.sort((a, b) => a - b).join(" ")}  bites ${(rounds.reduce((s, r) => s + r.stats.bitten, 0) / seeds.length).toFixed(1)}, near misses ${(rounds.reduce((s, r) => s + r.stats.close, 0) / seeds.length).toFixed(1)}`);
     }
   }
   assert.ok(middle(all.careless) >= 22 && middle(all.careless) <= 45, `careless: ${middle(all.careless)}%`);
   assert.ok(middle(all.practised) >= 70 && middle(all.practised) <= 90, `practised: ${middle(all.practised)}%`);
+  for (const [who, list] of Object.entries(all)) t.diagnostic(`${who}: ${middle(list)}% in the middle, and at most ${middle(waits[who]).toFixed(1)} s without taking anything`);
+  assert.ok(middle(waits.careless) < 15, "somebody new goes too long with nothing to show for it");
   assert.ok(middle(all.masher) < middle(all.careless), "leaning on the keys must not pay");
   assert.ok(Math.max(...all.masher, ...all.careless) < 100, "nobody takes everything by accident");
 });
