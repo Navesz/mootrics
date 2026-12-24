@@ -70,6 +70,9 @@ test("the prefilled page is on a branch the repository has", () => {
   assert.equal(url.searchParams.get("filename"), ".github/workflows/mootrics.yml");
   assert.equal(url.searchParams.get("value"), "name: moo + cow\n");
   assert.equal(new URL(newFileUrl("a", { name: "a", branch: "work/in progress" }, "")).pathname, "/a/a/new/work/in%20progress");
+  // A # that is not encoded would cut the file and its name off the address.
+  const odd = new URL(newFileUrl("a", { name: "a", branch: "fix#1" }, "x"));
+  assert.deepEqual([odd.pathname, odd.hash, odd.searchParams.get("value")], ["/a/a/new/fix%231", "", "x"]);
 });
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
