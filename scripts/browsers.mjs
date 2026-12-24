@@ -155,12 +155,13 @@ test("people who ask for less motion get a still picture", async () => {
 const { days } = sampleProfile();
 const repo = (name, branch = "main") => ({ name, fork: false, stargazers_count: 3, pushed_at: "2026-12-19T00:00:00Z", size: 40, language: "Go", default_branch: branch });
 const PEOPLE = { Platane: [repo("snake"), repo("platane", "master")], fresh: [repo("notes")], octofarmer: [repo("octofarmer")] };
-/** `down` is a day on which the calendar service is not there. */
-async function answer(route, { down = false } = {}) {
+/** `down` is a day on which the calendar service is not there, and `limited` one on which GitHub has had enough of this network. */
+async function answer(route, { down = false, limited = false } = {}) {
   const { hostname, pathname } = new URL(route.request().url());
   if (down && hostname === "github-contributions-api.jogruber.de") return route.abort();
   const send = (body, status = 200) => route.fulfill({ status, json: body, headers: { "access-control-allow-origin": "*" } });
   const login = Object.keys(PEOPLE).find((p) => pathname.split("/").includes(p));
+  if (limited && hostname === "api.github.com") return send({ message: "API rate limit exceeded" }, 403);
   if (hostname === "github-contributions-api.jogruber.de" && login) return send({ total: { lastYear: 853 }, contributions: days });
   if (hostname === "api.github.com" && pathname.endsWith("/repos")) return send(PEOPLE[login]);
   if (hostname === "api.github.com") return send({ login, name: login });
@@ -168,13 +169,14 @@ async function answer(route, { down = false } = {}) {
 }
 
 /** A page of the playground that answers its two services from here and notes everything that goes wrong. */
-async function visit(engine, address, { down, ...options } = {}) {
+async function visit(engine, address, { down, limited, ...options } = {}) {
   const context = await browsers[engine].newContext(options);
   const page = await context.newPage();
   const problems = [];
-  page.on("console", (m) => m.type() === "error" && !(down && /ERR_FAILED|NetworkError|CORS|access control/i.test(m.text())) && problems.push(m.text()));
+  const expected = down ? /ERR_FAILED|NetworkError|CORS|access control/i : limited ? /403/ : null;
+  page.on("console", (m) => m.type() === "error" && !expected?.test(m.text()) && problems.push(m.text()));
   page.on("pageerror", (e) => problems.push(String(e)));
-  await page.route((url) => url.protocol.startsWith("http") && url.hostname !== "localhost", (route) => answer(route, { down }).catch((e) => { problems.push(e.message); return route.abort(); }));
+  await page.route((url) => url.protocol.startsWith("http") && url.hostname !== "localhost", (route) => answer(route, { down, limited }).catch((e) => { problems.push(e.message); return route.abort(); }));
   await page.addInitScript(() => {
     // A canvas ignores a colour it does not know and paints with the last one, so a missing colour would go unseen.
     for (const name of ["fillStyle", "strokeStyle"]) {
@@ -210,6 +212,8 @@ async function inspect(download) {
   await page.close();
   return { name: download.suggestedFilename(), width: png.readUInt32BE(16), height: png.readUInt32BE(20), colours };
 }
+/** A dialog is gone a moment before it says so, and the page tidies up after it when it does. */
+const closed = async (page) => { await page.waitForSelector("#game", { state: "hidden" }); await page.waitForSelector("html:not(.playing)"); };
 const press = async (page, button) => { const [download] = await Promise.all([page.waitForEvent("download"), page.click(button)]); return inspect(download); };
 const finger = (page) => (type, x, y) => page.evaluate(([kind, clientX, clientY]) => document.querySelector("#pasture").dispatchEvent(new PointerEvent(kind, {
   pointerId: 7, pointerType: "touch", clientX, clientY, bubbles: true, cancelable: true, button: kind === "pointermove" ? -1 : 0, buttons: kind === "pointerup" ? 0 : 1,
@@ -247,9 +251,9 @@ for (const engine of ENGINES) {
         await page.clock.install({ time: now });
         await page.goto("http://localhost:8798/?u=octofarmer&animal=pig&beat=9");
         await page.waitForSelector("#game[open]");
-        assert.match(await page.textContent("h1"), /Somebody stole 9 contributions from octofarmer\. Take more\./);
+        assert.match(await page.textContent("h1"), /A friend says they stole 9 contributions from octofarmer\. Take more\./);
         await page.clock.runFor(300);
-        assert.match(await note(), /The clock starts with your first beam/);
+        assert.match(await note(), /^Rob octofarmer\. Beat 9\. .* Mind the dog\. The clock starts with your first beam\.$/);
         await shot("start");
         const touches = finger(page);
         for (let i = 0; i < 40 && await page.isHidden("#ending"); i++) {
@@ -304,7 +308,7 @@ for (const engine of ENGINES) {
         const score = Number((await page.getAttribute("#ending-score svg", "aria-label")).replace(",", ""));
         assert.ok(score > 0, "forty tries and nothing taken");
         assert.match(await page.textContent("#ending-line"), /stolen from octofarmer\. That is \d+% of the year\./);
-        assert.match(await page.textContent("#ending-more"), score > 9 ? /You beat the 9 you were sent/ : /short of beating the 9/);
+        assert.match(await page.textContent("#ending-more"), score > 9 ? /You beat the 9 you were sent/ : score === 9 ? /The same 9 you were sent/ : /short of beating the 9/);
         t.diagnostic(`${engine}, ${hands}: ${score} of 853`);
 
         const saved = await press(page, "#keep");
@@ -319,9 +323,7 @@ for (const engine of ENGINES) {
         await page.click("#again");
         assert.ok(await page.isHidden("#ending"));
         await page.keyboard.press("Escape");
-        await page.waitForSelector("#game", { state: "hidden" });
-        // A dialog is gone a moment before it says so, and the page tidies up after it when it does.
-        await page.waitForSelector("html:not(.playing)");
+        await closed(page);
         assert.equal(await page.evaluate(() => document.activeElement.id), "play");
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page scrolls sideways");
         assert.deepEqual(problems, []);
@@ -342,6 +344,124 @@ for (const engine of ENGINES) {
       await page.waitForSelector("#game[open]");
       await page.click("#leave");
       await page.waitForSelector("#game", { state: "hidden" });
+      assert.deepEqual(problems, []);
+    } finally { await context.close(); }
+  });
+
+  test(`a dare that makes no sense is not repeated in ${engine}`, async () => {
+    const { context, page, problems } = await visit(engine, "?u=octofarmer&beat=9999999", { viewport: { width: 390, height: 844 } });
+    const h1 = () => page.textContent("h1");
+    const lines = () => page.evaluate(() => document.querySelector("#game-status").textContent);
+    try {
+      // More than the whole year. The field is still there to play on, without a number that is not true.
+      await page.waitForSelector("#game[open]");
+      assert.match(await h1(), /This is octofarmer\u2019s field\. Now see yours\./);
+      assert.match(await lines(), /^Rob octofarmer in 45 seconds\. /);
+      assert.match(await page.textContent("#status"), /The score in the link is more than that, so it was left out\./);
+      assert.equal(await page.evaluate(() => location.search), "?u=octofarmer");
+
+      // Everything there is can be matched and not beaten.
+      await page.goto("http://localhost:8798/?u=octofarmer&beat=853");
+      await page.waitForSelector("#game[open]");
+      assert.match(await h1(), /A friend says they took everything from octofarmer\. Match it\./);
+      assert.match(await lines(), /^Rob octofarmer\. Take all 853\. /);
+
+      // No such name, so nobody's score, and no game that starts by itself over the next field somebody asks for.
+      for (const more of ["beat=50", "play=1"]) {
+        await page.goto(`http://localhost:8798/?u=bad..name&${more}`);
+        assert.match(await page.textContent("#status"), /not a GitHub username/);
+        assert.match(await h1(), /Something is stealing the cows/);
+        assert.doesNotMatch(await page.evaluate(() => location.search), /beat|bad/);
+        await page.fill("#login", "octofarmer");
+        await page.keyboard.press("Enter");
+        await page.waitForFunction(() => /grass/.test(document.querySelector("#status").textContent));
+        assert.ok(await page.isHidden("#game"), "the game opened by itself");
+      }
+      assert.deepEqual(problems, []);
+    } finally { await context.close(); }
+  });
+
+  test(`going back leaves the game and not the page in ${engine}`, async () => {
+    const { context, page, problems } = await visit(engine, "favicon.svg", { viewport: { width: 390, height: 844 } });
+    const steps = () => page.evaluate(() => history.length);
+    const open = async () => { await page.click("#play"); await page.waitForSelector("#game[open]"); };
+    const search = () => page.evaluate(() => location.search);
+    try {
+      await page.goto("http://localhost:8798/?u=octofarmer&theme=mars");
+      await page.waitForFunction(() => /grass/.test(document.querySelector("#status").textContent));
+      await open();
+      const most = await steps();
+      await page.evaluate(() => history.back());
+      await closed(page);
+      assert.equal(await search(), "?u=octofarmer&theme=mars");
+      assert.equal(await page.evaluate(() => document.activeElement.id), "play");
+      // However often somebody plays, one step back from the page is still the page before it.
+      for (const leave of [() => page.click("#leave"), () => page.keyboard.press("Escape"), () => page.click("#leave")]) { await open(); await leave(); await closed(page); }
+      assert.equal(await steps(), most);
+      await Promise.all([page.waitForURL("**/favicon.svg"), page.evaluate(() => history.back())]);
+
+      // A dare survives a reload in the middle of a round, and leaving it for a field of one's own ends it.
+      await page.goto("http://localhost:8798/?u=octofarmer&beat=50");
+      await page.waitForSelector("#game[open]");
+      await page.reload();
+      await page.waitForSelector("#game[open]");
+      assert.match(await page.textContent("#game-status"), /Beat 50/);
+      await page.click("#leave");
+      await closed(page);
+      assert.equal(await search(), "?u=octofarmer&beat=50");
+      await open();
+      await page.evaluate(() => document.querySelector("#yours").click());
+      await closed(page);
+      assert.equal(await search(), "?u=octofarmer");
+      assert.equal(await page.evaluate(() => document.activeElement.id), "login");
+      assert.match(await page.textContent("h1"), /This is octofarmer\u2019s field/);
+      assert.deepEqual(problems, []);
+    } finally { await context.close(); }
+  });
+
+  test(`a picture never says there are no repositories when GitHub did not list them in ${engine}`, async () => {
+    const { context, page, problems } = await visit(engine, "?u=octofarmer&panels=abduction,herd,stars", { viewport: { width: 1440, height: 900 }, limited: true });
+    const status = () => page.textContent("#status");
+    try {
+      await page.waitForFunction(() => /rate limiting/.test(document.querySelector("#status").textContent));
+      const saved = await press(page, "#save-picture");
+      assert.equal(saved.height, 1260, "one picture in the frame");
+      assert.match(await status(), /so the picture was saved without Languages and Repositories\./);
+      await page.locator("label.chip", { hasText: "Observatory" }).click();
+      let downloads = 0;
+      page.on("download", () => downloads++);
+      await page.waitForFunction(() => document.querySelector("#save-picture").textContent === "Save picture");
+      await page.click("#save-picture");
+      await page.waitForFunction(() => document.querySelector("#save-picture").textContent === "Not saved");
+      assert.match(await status(), /a picture of Repositories and Languages would be wrong\. Pick another image/);
+      assert.equal(downloads, 0);
+      assert.deepEqual(problems, []);
+    } finally { await context.close(); }
+  });
+
+  test(`a phone held sideways has room for the whole game in ${engine}`, async () => {
+    const { context, page, problems } = await visit(engine, "favicon.svg", { viewport: { width: 844, height: 390 } });
+    const small = () => page.evaluate(() => [...document.querySelectorAll("#leave, #ending button")].filter((b) => b.checkVisibility()).flatMap((b) => {
+      const r = b.getBoundingClientRect();
+      return r.width >= 44 && r.height >= 44 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth ? [] : [`${b.id} at ${innerWidth}x${innerHeight}: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`];
+    }));
+    try {
+      await page.clock.install({ time: now });
+      await page.goto("http://localhost:8798/?play=1");
+      await page.waitForSelector("#game[open]");
+      await page.keyboard.down("Space");
+      for (let i = 0; i < 60 && await page.isHidden("#ending"); i++) await page.clock.runFor(1000);
+      await page.keyboard.up("Space");
+      await page.clock.runFor(1500);
+      assert.ok(await page.isVisible("#ending"), "the round never ended");
+      const poor = [];
+      for (const [width, height] of [[844, 390], [667, 331], [568, 320], [480, 300], [320, 568], [390, 844], [1440, 900], [1920, 1080]]) {
+        await page.setViewportSize({ width, height });
+        await page.clock.runFor(100);
+        poor.push(...await small());
+        if (width === 667) await page.screenshot({ path: `${shots}/game-${engine}-sideways-end.png` });
+      }
+      assert.deepEqual(poor, []);
       assert.deepEqual(problems, []);
     } finally { await context.close(); }
   });
@@ -368,10 +488,12 @@ for (const engine of ENGINES) {
     const { context, page, problems } = await visit(engine, "", { viewport: { width: 800, height: 600 } });
     try {
       const tight = await page.evaluate(async () => {
-        const [{ Scene, HUD }, { Observatory }, { WORDS }, game, { buildModel, sampleProfile }, { resolveTheme }] = await Promise.all(
+        const [{ Scene, HUD }, { Observatory }, { WORDS, goal }, game, { buildModel, sampleProfile }, { resolveTheme }] = await Promise.all(
           ["/scene.js", "/observatory.js", "/play.js", "/src/game.js", "/src/index.js", "/src/themes.js"].map((file) => import(file)));
-        const model = buildModel({ ...sampleProfile(), login: "a-very-long-login-of-39-characters-okay" });
+        const login = "a-very-long-login-of-39-characters-okay";
+        const model = buildModel({ ...sampleProfile(), login });
         const field = { ...game.plant(model), total: 99_999 };
+        const goals = [0, 412, 99_998, 99_999].flatMap((beat) => [login, "torvalds", "a made-up farm"].map((login) => goal({ login, beat, total: field.total })));
         const poor = [];
         for (const [Place, theme] of [[Scene, "pasture"], [Observatory, "observatory"]]) {
           const scene = new Place(document.createElement("canvas"), { theme: resolveTheme(theme, "dark"), animal: "cow", model, field });
@@ -382,11 +504,28 @@ for (const engine of ENGINES) {
           const { write } = scene;
           scene.write = (text, x, y, options) => { const w = write.call(scene, text, x, y, options); inBar.push({ text, from: x, to: x + w }); return w; };
           // The narrowest phones, and the narrowest window with a name in the bar.
-          for (const [w, h, ratio] of [[320, 844, 3], [360, 844, 3], [900, 700, 1], [1440, 900, 1]]) {
+          for (const [w, h, ratio] of [[320, 844, 3], [360, 844, 3], [360, 780, 3], [320, 568, 2], [844, 390, 3], [568, 320, 2], [900, 700, 1], [1366, 625, 1], [1440, 900, 1]]) {
             scene.resize(w, h, ratio);
-            const check = () => { if (scene.wide(scene.wording()) > scene.W) poor.push(`${theme} ${w}: ${scene.wording()}`); };
-            for (const event of events) { scene.hear({ ...round, events: [event] }); check(); }
-            for (const hands of Object.values(WORDS)) for (const words of Object.values(hands)) { scene.tell(words); check(); }
+            const check = (whole) => {
+              const lines = scene.lines();
+              const said = `${theme} ${w}x${h}: ${lines.map((l) => l.text).join(" / ")}`;
+              if (!lines.length || lines.some((l) => scene.wide(l.text) > scene.W - 8)) poor.push(`${said} is too wide`);
+              if (whole && lines.some((l) => !l.lead && l.text.endsWith("\u2026"))) poor.push(`${said} is cut`);
+              // The dome ends 34 above the hatch.
+              if (HUD + 14 * lines.length + 6 > scene.hatch - 34) poor.push(`${said} covers the ship`);
+            };
+            for (const event of events) { scene.hear({ ...round, events: [event] }); check(true); }
+            for (const hands of Object.values(WORDS)) for (const words of Object.values(hands)) {
+              const mine = words.map((text) => text.replace("GUARD", scene.voice.guard));
+              for (const lead of [[], ...goals]) { scene.tell(mine, { lead }); check(true); }
+            }
+            // Who it is about can be shortened when it is somebody with a very long name. What there is to beat cannot.
+            for (const lead of goals) {
+              scene.tell("Paused", { lead });
+              const said = scene.lines().filter((l) => l.lead).map((l) => l.text).join(" ");
+              const [, score] = lead[1].split("\n");
+              if (score ? !said.endsWith(score) : !said.startsWith("Rob ")) poor.push(`${theme} ${w}: ${said}`);
+            }
             // The seconds at their largest, beside a big score to beat.
             for (const beat of [0, 412, 99_998]) {
               inBar.length = 0;
@@ -414,10 +553,13 @@ for (const engine of ENGINES) {
         const field = game.plant(model);
         const scene = new Scene(document.createElement("canvas"), { theme: resolveTheme("pasture", "dark"), animal: "cow", model, field });
         const poor = [];
-        for (const [w, h, ratio] of [[390, 844, 3], [844, 390, 3], [768, 1024, 2], [1280, 800, 1], [1440, 900, 1], [1920, 1080, 1]]) {
+        for (const [w, h, ratio] of [[390, 844, 3], [320, 480, 2], [844, 390, 3], [844, 390, 1], [667, 331, 2], [568, 320, 2], [768, 1024, 2], [768, 800, 1], [1280, 800, 1], [1366, 625, 1], [1440, 900, 1], [1920, 1080, 1]]) {
           scene.resize(w, h, ratio);
-          // The ship is 84 units wide and its dome ends 34 above the hatch. A message in the bar takes 20.
-          if (scene.hatch - 34 < HUD + 20) poor.push(`${w}x${h}: the bar covers the dome`);
+          if (scene.css < 1) poor.push(`${w}x${h}: drawn at ${scene.css}`);
+          // The ship is 84 units wide and its dome ends 34 above the hatch. Two lines in the bar take 34.
+          if (scene.hatch - 34 < HUD + 34) poor.push(`${w}x${h}: the bar covers the dome`);
+          // However low the sky is, what the rules call taken is at the hatch, and what stands on the ground is on it.
+          for (const row of [0, 6]) if (Math.abs(row * 16 - 2 + scene.rise - game.climb(row) * scene.lift(row)) > 0.01) poor.push(`${w}x${h}: taken away from the hatch`);
           if (Math.abs(scene.H - scene.below - 24 - FIELD - scene.ground) > 2 || (!scene.map && scene.below)) poor.push(`${w}x${h}: a hole under the months`);
           for (const x of [0, field.width]) {
             const round = game.newRound(field);
@@ -509,6 +651,8 @@ for (const engine of ENGINES) {
         await page.click("#new-file");
         assert.match(await text("#status"), /Type your username first/);
         assert.equal(await page.evaluate(() => document.activeElement.id), "login");
+        await page.keyboard.press("Shift");
+        assert.deepEqual(await page.evaluate(() => ["#login", "#who"].map((s) => getComputedStyle(document.querySelector(s)).outlineStyle)), ["none", "solid"], "one ring, round the whole box");
         assert.equal(context.pages().length, 1);
 
         // They type their own name. Their profile repository uses master.

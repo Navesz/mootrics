@@ -1,6 +1,6 @@
 import { RULES, animalAt, newRound, percent, plant, rank, step, thumb } from "./src/game.js";
 import { pixelText, textWidth } from "./src/pixel.js";
-import { boast, challengeUrl } from "./src/share.js";
+import { boast, challengeUrl, verdict } from "./src/share.js";
 import { resolveTheme } from "./src/themes.js";
 import { esc, thousands } from "./src/util.js";
 import { download, paintCard, send } from "./picture.js";
@@ -30,25 +30,37 @@ const place = (canvas, options) => new (PLACES[options.theme.name] ?? Scene)(can
 
 /** What the bar says about the hands, the longest wording first: a narrow window can still have a keyboard. */
 export const WORDS = {
-  touch: { how: ["Touch and hold"], paused: ["Paused. Touch to go on", "Touch to go on"] },
-  keys: { how: ["Arrows or mouse to fly. Hold space or click to beam.", "Arrows to fly, space to beam", "Arrows and space"], paused: ["Paused. Press P to go on", "Press P to go on"] },
+  touch: { how: ["Touch and hold to beam. Mind GUARD", "Hold to beam. Mind GUARD", "Touch and hold\nMind GUARD"], paused: ["Paused. Touch to go on", "Touch to go on"] },
+  keys: { how: ["Arrows or mouse to fly. Hold space or click to beam. Mind GUARD", "Arrows to fly, space to beam. Mind GUARD", "Arrows to fly, space to beam\nMind GUARD", "Arrows and space\nMind GUARD"], paused: ["Paused. Press P to go on", "Press P to go on"] },
 };
-const words = () => WORDS[coarse.matches ? "touch" : "keys"];
+const words = (what) => WORDS[coarse.matches ? "touch" : "keys"][what].map((w) => w.replace("GUARD", game.scene.voice.guard));
+
+/** Whose year it is and what there is to beat, the longest wording first. */
+export function goal({ login, beat, total }) {
+  const rob = `Rob ${login}`;
+  if (!beat) return [`${rob} in ${RULES.seconds} seconds`, rob];
+  const score = beat === total ? `Take all ${thousands(beat)}` : `Beat ${thousands(beat)}`;
+  return [`${rob}. ${score}`, `${rob}\n${score}`];
+}
+/** What to call a field that is nobody's. */
+const madeUp = () => `a made-up ${game.scene.voice.place}`;
+const whose = () => (game.real ? game.field.login : madeUp());
 
 let game = null;
 
 /**
  * Opens the game on a year. `real` says whether it is somebody's and `own` whether it is the player's,
- * `look` is what the address keeps, and `beat` is a score somebody sent along.
+ * `look` is what the address keeps, and `beat` is a score somebody sent along that fits in this field.
  */
 export function play({ model, real, own, look, mode, beat = 0, onLeave }) {
-  if (game) return;
+  if (game || leaving) return;
   const theme = resolveTheme(look.theme, mode);
   const field = plant(model);
   const scene = place(canvas, { theme, animal: look.animal, model, field, calm: calm.matches });
-  scene.beat = Math.max(0, Math.min(beat, field.total - 1));
-  game = { field, scene, look, mode, real, theme, onLeave, beat: scene.beat, keys: new Set(), held: new Set(), pointer: null, mouse: null, last: 0, owed: 0, freeze: 0, paused: false };
+  scene.beat = beat;
+  game = { field, scene, look, mode, real, theme, onLeave, beat, keys: new Set(), held: new Set(), pointer: null, mouse: null, last: 0, owed: 0, freeze: 0, paused: false };
   if (!dialog.open) dialog.showModal();
+  if (!inHistory()) history.pushState({ ...history.state, game: true }, "");
   document.documentElement.classList.add("playing");
   $("#yours").textContent = own ? "Try a friend\u2019s" : "Play yours";
   fit();
@@ -65,12 +77,13 @@ function start() {
   invite();
 }
 
-/** How to play, in the bar, until the player does it. */
+/** Whose year it is, what to beat and how to play, in the bar, until the player plays. */
 function invite() {
   const touch = coarse.matches;
+  const aim = goal({ login: whose(), beat: game.beat, total: game.field.total });
   game.scene.hint = touch;
-  game.scene.tell(words().how, { for: Infinity });
-  announce(touch ? "Touch an animal and hold to beam it up. The clock starts with your first beam." : "Left and right arrows fly, hold space to beam. The clock starts with your first beam.");
+  game.scene.tell(words("how"), { for: Infinity, lead: aim });
+  announce(`${aim[0]}. ${touch ? "Touch an animal and hold to beam it up." : "Left and right arrows fly, hold space to beam."} Mind ${game.scene.voice.guard}. The clock starts with your first beam.`);
 }
 
 const announce = (text) => { $("#game-status").textContent = text; };
@@ -191,7 +204,7 @@ function pause() {
   game.pointer = null;
   if (game.mouse) game.mouse.down = false;
   game.news = game.scene.news;
-  game.scene.tell(words().paused, { for: Infinity });
+  game.scene.tell(words("paused"), { for: Infinity });
   game.scene.news.age = 1;
   game.scene.draw(game.round, game.last / 1000);
   announce("Paused.");
@@ -208,13 +221,26 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) pause
 addEventListener("blur", pause);
 addEventListener("resize", () => { if (game) { fit(); game.scene.follow(game.round, 1); game.scene.draw(game.round, game.last / 1000); } });
 
+// The way back on a phone, or a browser's own button, leaves the game and not the page: the game has
+// an entry of its own in the history, right after the page's. It goes when the game does, and only then
+// is the page back on the entry whose address it writes.
+const inHistory = () => history.state?.game === true;
+let leaving = false;
+addEventListener("popstate", () => { if (game && !inHistory()) dialog.close(); });
 dialog.addEventListener("close", () => {
   if (!game) return;
   cancelAnimationFrame(game.frame);
   const { onLeave } = game;
   game = null;
-  document.documentElement.classList.remove("playing");
-  onLeave?.();
+  const left = () => {
+    leaving = false;
+    document.documentElement.classList.remove("playing");
+    onLeave?.();
+  };
+  if (!inHistory()) return left();
+  leaving = true;
+  addEventListener("popstate", left, { once: true });
+  history.back();
 });
 $("#leave").addEventListener("click", () => dialog.close());
 
@@ -229,8 +255,8 @@ function end() {
   $("#ending-score").innerHTML = theme.grass
     ? `<svg viewBox="0 0 ${textWidth(digits, 2)} 10" shape-rendering="crispEdges" role="img" aria-label="${digits}">${pixelText(digits, 0, 0, { px: 2, fill: theme.accent })}</svg>`
     : esc(digits);
-  $("#ending-line").textContent = `${score === 1 ? "contribution" : "contributions"} stolen from ${real ? field.login : "a made-up farm"}. That is ${share}% of the year.`;
-  const more = beat ? (score > beat ? `You beat the ${thousands(beat)} you were sent.` : `${thousands(beat + 1 - score)} short of beating the ${thousands(beat)} you were sent.`)
+  $("#ending-line").textContent = `${score === 1 ? "contribution" : "contributions"} stolen from ${whose()}. That is ${share}% of the year.`;
+  const more = beat ? verdict(score, beat, field.total)
     : before && score > before ? `Your best here. It was ${thousands(before)}.` : before > score ? `Your best here is ${thousands(before)}.` : "";
   $("#ending-more").textContent = [rank(round, game.scene.voice.place), more].filter(Boolean).join(" ");
   $("#ending").hidden = false;
@@ -258,16 +284,14 @@ async function answer(button, work, sorry) {
 }
 $("#dare").addEventListener("click", (e) => {
   const { round, field, look, real } = game;
-  const login = real ? field.login : "";
-  answer(e.currentTarget, () => send({ text: boast(round.taken, login), url: challengeUrl(login, look, round.taken, location.origin + location.pathname) }), "Not allowed here");
+  answer(e.currentTarget, () => send({ text: boast(round.taken, whose()), url: challengeUrl(real ? field.login : "", look, round.taken, location.origin + location.pathname) }), "Not allowed here");
 });
 $("#keep").addEventListener("click", (e) => {
   const { round, field, theme, real, look } = game;
   answer(e.currentTarget, async () => {
     const photo = document.createElement("canvas");
     place(photo, { theme, animal: look.animal, model: game.scene.model, field, calm: true }).photograph(round);
-    const who = real ? field.login : "a made-up farm";
-    const words = { theme, title: `${thousands(round.taken)} stolen from ${who}`, line: `${percent(round)}% of the year in ${RULES.seconds} seconds`, call: "Beat me at" };
+    const words = { theme, title: `${thousands(round.taken)} stolen from ${whose()}`, line: `${percent(round)}% of the year in ${RULES.seconds} seconds`, call: "Beat me at" };
     download(await paintCard(words, [photo]), `mootrics-${real ? field.login : "sample"}-${round.taken}.png`);
     return "Saved";
   }, "Did not work");

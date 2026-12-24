@@ -10,7 +10,10 @@ const TURN = Math.PI * 2;
  * field, a star over every busy stretch, and a comet that does not like to see them go.
  */
 export class Observatory extends Scene {
-  voice = { place: "sky", many: "in one beam", prize: "The brightest one", bite: "The comet cut the beam", woof: "" };
+  voice = {
+    place: "sky", guard: "the comet", many: "in one beam", prize: "The brightest one", woof: "",
+    bite: ["The comet cut the beam. Fly off, it is slower than you", "The comet cut the beam\nFly off, it is slower"],
+  };
 
   wake() {
     const { t } = this;
@@ -147,7 +150,7 @@ export class Observatory extends Scene {
   drawAnimal(a, now) {
     const { pen, t, ground, hatch } = this;
     const air = a.state === "up" || a.state === "fall";
-    const y = ground + a.row * CELL + 5 - a.alt;
+    const y = ground + a.row * CELL + 5 - a.alt * this.lift(a.row);
     const near = 1 - clamp((y - hatch) / 50, 0, 1);
     const size = (a.prize ? 6.6 : 3.6 + a.mass * 1.2) * (a.state === "up" ? 1 - near * 0.6 : 1);
     const color = a.prize ? t.text : mix(t.accent, t.text, t.id === "dark" ? 0.62 : 0.4);
@@ -169,7 +172,7 @@ export class Observatory extends Scene {
     const { pen, t, ground } = this;
     const { dog } = round;
     const jump = jumpOf(dog);
-    const leap = Math.sin(jump * Math.PI) * (RULES.reach - 8);
+    const leap = Math.sin(jump * Math.PI) * (RULES.reach - 8) * this.lift(dog.row);
     const wait = dog.mood === "leap" && jump === 0;
     const y = ground + dog.row * CELL + 6 - leap;
     const size = wait ? 5 + (this.calm ? 1 : Math.sin(dog.t * 50) * 1.5) : 6.5;
@@ -231,7 +234,7 @@ export class Observatory extends Scene {
       const home = this.field.herd[i];
       const x = home.col * CELL + 7 + (1 - k) * 90;
       const end = a.row * CELL + 5;
-      this.drawAnimal({ ...a, x, alt: (1 - k) * (this.ground + end + 40), state: k < 1 ? "fall" : "graze", u: -200, v: 260, t: 0 }, now);
+      this.drawAnimal({ ...a, x, alt: ((1 - k) * (this.ground + end + 40)) / this.lift(a.row), state: k < 1 ? "fall" : "graze", u: -200, v: 260, t: 0 }, now);
     });
   }
 }

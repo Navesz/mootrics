@@ -11,8 +11,15 @@ const PX = 2;
 export const HUD = 30;
 const MONTHS = 24;
 export const FIELD = 7 * CELL;
-/** Room for the ship above the hatch, clear of the bar when it has something to say. */
-const SHIP = 54;
+/** How far the glass of the ship is above the hatch, and room for all of it below a bar with two lines to say. */
+const DOME = 34;
+const SHIP = 72;
+const FRAME = HUD + SHIP + FIELD + MONTHS;
+/** A short screen gets less sky: a little less to keep its size, and as little as this before a cow gets too small to touch. */
+const EASY_SKY = 170;
+const LOW_SKY = 80;
+/** From one line of the bar to the next. */
+const LINE = 14;
 /** Past the ends of the year, so half a ship still fits there. */
 const MARGIN = 44;
 
@@ -49,7 +56,10 @@ function posesOf(animal, colors = animal.colors) {
 
 export class Scene {
   /** What this place calls things. */
-  voice = { place: "farm", many: "in one beam", prize: "The best of the year", bite: "The dog won that one", woof: DOG.says };
+  voice = {
+    place: "farm", guard: "the dog", many: "in one beam", prize: "The best of the year", woof: DOG.says,
+    bite: ["The dog won that one. Fly off, it is slower than you", "The dog won that one\nFly off, it is slower"],
+  };
 
   /** `calm` is for people who ask for less motion: nothing shakes, blinks or drifts. */
   constructor(canvas, { theme, animal, model, field, calm = false }) {
@@ -88,20 +98,24 @@ export class Scene {
   // --- size -------------------------------------------------------------------------------
   /**
    * Fits the view to `width` by `height` CSS pixels. A square of the art is always a whole number of
-   * screen pixels. Where the whole year fits it is all on screen; a phone held upright gets a
-   * close-up that follows the ship, and the year in small below it.
+   * screen pixels. Where the whole year fits it is all on screen. Anywhere else the view follows the
+   * ship, and where there is room below, the year is there in small.
    */
   resize(width, height, ratio = 1) {
     const tall = height > width * 1.1;
-    const fits = tall ? Math.min(height / 520, width / 236) : Math.min(height / (HUD + SHIP + RULES.sky + FIELD + MONTHS), width / 800);
-    const square = Math.max(1, Math.floor(fits * PX * ratio));
+    const squares = (fit) => Math.floor(fit * PX * ratio);
+    const fits = tall ? Math.min(height / 520, width / 236) : Math.min(height / (FRAME + EASY_SKY), width / 800);
+    // Never smaller than one to one, as long as a lower sky makes room for that.
+    const least = Math.min(Math.ceil(PX * ratio), squares(height / (FRAME + LOW_SKY)));
+    const square = Math.max(1, least, squares(fits));
     this.scale = square / PX;
     this.css = this.scale / ratio;
     this.canvas.width = Math.round(width * ratio);
     this.canvas.height = Math.round(height * ratio);
     this.W = this.canvas.width / this.scale;
     this.H = this.canvas.height / this.scale;
-    const spare = this.H - (HUD + SHIP + RULES.sky + FIELD + MONTHS);
+    this.rise = clamp(Math.floor((this.H - FRAME) / PX) * PX, LOW_SKY, RULES.sky);
+    const spare = this.H - FRAME - this.rise;
     this.whole = this.W >= this.field.width + MARGIN;
     this.map = this.whole ? null : { cell: Math.max(PX, Math.floor((this.W - 16) / 53 / PX) * PX) };
     /** What lies below the months: the year in small, and a place to rest a thumb. */
@@ -114,6 +128,9 @@ export class Scene {
     this.paintSky();
     this.paintLand();
   }
+
+  /** How far on the screen something moves for every unit it is lifted. One, unless the sky is lower than the one in the rules. */
+  lift(row) { return (climb(row) - RULES.sky + this.rise) / climb(row); }
 
   /** Where the left edge of the view stands in the year. */
   follow(round, dt) {
@@ -153,7 +170,8 @@ export class Scene {
     this.stars = t.id === "dark" ? Array.from({ length: Math.round((w * h) / 620) }, () => ({ x: Math.floor(rand() * w) * PX, y: HUD + Math.floor(rand() ** 1.4 * (h - top - 16)) * PX, beat: rand() * 6 })) : [];
     // The moon, or the sun.
     const r = 13;
-    const [cx, cy] = [Math.round(w * (this.whole ? 0.76 : 0.78)), top + Math.round(Math.max(20, (h - top) * 0.2))];
+    // Low enough for all of it to show under what the bar says before a round. A photograph has no words there.
+    const [cx, cy] = [Math.round(w * (this.whole ? 0.76 : 0.78)), top + Math.round(Math.max(this.photo ? 20 : 38, (h - top) * 0.2))];
     for (let y = -r; y < r; y++) {
       const half = Math.floor(Math.sqrt(r * r - (y + 0.5) ** 2));
       pen.fillStyle = t.orb;
@@ -230,9 +248,19 @@ export class Scene {
   }
 
   // --- what just happened -----------------------------------------------------------------------
-  /** Says something in the bar. Given more than one wording, the first that fits is the one people see. */
-  tell(words, { for: time = 1.8, loud = false } = {}) { this.news = { words: [words].flat(), left: time, age: 0, loud }; }
-  wording() { const { words } = this.news; return words.find((w) => this.wide(w) <= this.W - 8) ?? words.at(-1); }
+  /** Says something in the bar, under `lead` when there is one. Given more than one wording, the first that fits is the one people see. */
+  tell(words, { for: time = 1.8, loud = false, lead = [] } = {}) { this.news = { words: [words].flat(), lead: [lead].flat(), left: time, age: 0, loud }; }
+  /** The news line by line, never so many that they cover the ship. When not even the last wording fits, it is cut. */
+  lines() {
+    const room = this.W - 8;
+    const most = Math.max(2, Math.floor((this.hatch - DOME - HUD - 6) / LINE));
+    const pick = (wordings, rows) => {
+      const all = wordings.map((w) => w.split("\n"));
+      return all.find((lines) => lines.length <= rows && lines.every((line) => this.wide(line) <= room)) ?? (all.at(-1) ?? []).slice(-rows).map((line) => this.clip(line, room));
+    };
+    const lead = pick(this.news.lead, most - 1);
+    return [...lead.map((text) => ({ text, lead: true })), ...pick(this.news.words, most - lead.length).map((text) => ({ text }))];
+  }
 
   hear(round) {
     const { herd } = round;
@@ -260,7 +288,7 @@ export class Scene {
       }
       if (e.type === "land") { this.dust(a.x, a.row, 8); a.stun = 1; }
       if (e.type === "leap") this.bark = { age: 0 };
-      if (e.type === "bite") { this.shake = 1; this.tell(this.voice.bite, { loud: true }); this.dust(round.dog.x, round.dog.row, 10); }
+      if (e.type === "bite") { this.shake = 1; this.tell(this.voice.bite, { for: 2.4, loud: true }); this.dust(round.dog.x, round.dog.row, 10); }
       if (e.type === "drop" && e.why === "swung out") this.tell("Too much swing");
       if (e.type === "close") this.dust(round.dog.x, round.dog.row, 4);
       if (e.type === "go") { this.news = null; this.bark = { age: 0 }; }
@@ -328,6 +356,7 @@ export class Scene {
 
   /** A still of how a round ended, in the shape of the pasture's own picture: what was taken is bare, and one more is on its way. */
   photograph(round) {
+    this.photo = true;
     this.rise = 96;
     this.canvas.width = 2200;
     this.canvas.height = 760;
@@ -341,13 +370,12 @@ export class Scene {
     const middle = this.field.width / 2;
     const star = gone.slice(0, 6).sort((a, b) => Math.abs(a.x - middle) - Math.abs(b.x - middle))[0];
     const x = star?.x ?? middle;
-    const herd = round.herd.map((a) => (a === star ? { ...a, state: "up", x: x + 5, u: 40, t: 0.4, alt: 40 + a.row * CELL } : a.state === "gone" ? a : { ...a, state: "graze", alt: 0 }));
+    const herd = round.herd.map((a) => (a === star ? { ...a, state: "up", x: x + 5, u: 40, t: 0.4, alt: (40 + a.row * CELL) / this.lift(a.row) } : a.state === "gone" ? a : { ...a, state: "graze", alt: 0 }));
     const still = {
       ...round, herd, phase: "play", time: RULES.seconds,
       ship: { x, v: 0, power: star ? 1 : 0, jam: 0 }, dog: { x: x - 50, row: star?.row ?? 3, v: 60, mood: "run", t: 0 },
     };
     this.shown = round.taken;
-    this.photo = true;
     this.follow(still, 0);
     if (star && this.animal.says) this.bubble = { a: herd[round.herd.indexOf(star)], text: this.animal.says, age: 0 };
     this.draw(still, 0);
@@ -464,14 +492,15 @@ export class Scene {
     const { pen, ground } = this;
     const set = a.prize ? this.prize : this.poses;
     const air = a.state === "up" || a.state === "fall";
-    const feet = ground + a.row * CELL + TILE - a.alt;
+    const high = a.alt * this.lift(a.row);
+    const feet = ground + a.row * CELL + TILE - high;
     const near = Math.abs(a.x - round.ship.x) < RULES.hold;
     const graze = !air && !near && !this.calm && ((now * 0.28 + a.beat) % 1) > 0.5;
     const image = air && !this.calm ? set.kick[Math.floor(now * 9 + a.beat * 2) % 2] : graze ? set.graze : set.stand;
     pen.save();
     // Swallowed by the hatch: the last stretch of the way up makes it small.
     const top = climb(a.row) - RULES.sky + this.rise;
-    const s = a.state === "up" ? lerp(1, 0.32, clamp((a.alt - top + 62) / 62, 0, 1) ** 1.4) : 1;
+    const s = a.state === "up" ? lerp(1, 0.32, clamp((high - top + 62) / 62, 0, 1) ** 1.4) : 1;
     const wobble = this.calm ? 0 : Math.sin(a.t * 7 + a.beat * 6) * 0.12;
     const turn = air ? clamp((a.x - round.ship.x) * -0.022 + a.u * 0.0032, -0.9, 0.9) + wobble * (a.state === "up" ? 1 : 2.5) : 0;
     const settle = a.stun ? 1 - 0.22 * Math.sin(a.stun * Math.PI) : 1;
@@ -491,7 +520,7 @@ export class Scene {
     const jump = jumpOf(dog);
     if (jump > 0 && jump < 1) {
       image = this.dog.leap;
-      lift = Math.sin(jump * Math.PI) * (RULES.reach - 12);
+      lift = Math.sin(jump * Math.PI) * (RULES.reach - 12) * this.lift(dog.row);
     } else if (dog.mood === "leap") image = this.dog.crouch;
     else if (dog.mood === "run" && speed > 8) image = this.dog.run[Math.floor(now * (4 + speed / 14)) % 2];
     const left = dog.mood === "leap" || (jump > 0 && jump < 1) ? round.ship.x < dog.x : speed > 8 ? dog.v < 0 : round.ship.x < dog.x;
@@ -594,7 +623,7 @@ export class Scene {
       this.write(text, from + 6, this.snap(y) + 4, { fill: "#1a1822" });
     };
     const { bubble, bark } = this;
-    if (bubble && bubble.a.state === "up") say(bubble.text, bubble.a.x, ground + bubble.a.row * CELL - bubble.a.alt - 16);
+    if (bubble && bubble.a.state === "up") say(bubble.text, bubble.a.x, ground + bubble.a.row * CELL - bubble.a.alt * this.lift(bubble.a.row) - 16);
     if (bark && this.voice.woof) say(this.voice.woof, round.dog.x, ground + round.dog.row * CELL - 26, true);
     for (const n of this.notes) {
       const y = hatch - 40 - ease(n.age / 0.5) * 22;
@@ -677,16 +706,18 @@ export class Scene {
     if (this.photo) for (const [bx, by, bw, bh] of [[0, 0, W, PX], [0, this.H - PX, W, PX], [0, 0, PX, this.H], [W - PX, 0, PX, this.H]]) this.box(t.uiLine, bx, by, bw, bh);
     const news = this.news;
     if (!news) return;
-    const slide = this.calm ? 0 : Math.round((1 - ease(Math.min(news.age * 7, news.left * 7))) * 20);
+    const lines = this.lines();
+    const deep = LINE * lines.length + 4;
+    const slide = this.calm ? 0 : Math.round((1 - ease(Math.min(news.age * 7, news.left * 7))) * (deep + PX));
     const y = HUD - slide;
     const pen = this.pen;
     pen.save();
     pen.beginPath();
-    pen.rect(0, HUD, W, 22);
+    pen.rect(0, HUD, W, deep + 4);
     pen.clip();
-    this.box(news.loud ? t.accent2 : t.ui, 0, y, W, 18);
-    this.box(news.loud ? t.accent2 : t.uiLine, 0, y + 18, W, PX);
-    this.write(this.wording(), W / 2, y + 4, { fill: news.loud ? t.ui : t.text, anchor: "middle" });
+    this.box(news.loud ? t.accent2 : t.ui, 0, y, W, deep);
+    this.box(news.loud ? t.accent2 : t.uiLine, 0, y + deep, W, PX);
+    lines.forEach(({ text, lead }, i) => this.write(text, W / 2, y + 4 + i * LINE, { fill: news.loud ? t.ui : lead ? t.accent2 : t.text, anchor: "middle" }));
     pen.restore();
   }
 }
