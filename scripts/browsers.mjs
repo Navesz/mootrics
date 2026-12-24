@@ -400,6 +400,39 @@ for (const engine of ENGINES) {
     } finally { await context.close(); }
   });
 
+  test(`the ship and the dog are never cut off in ${engine}`, async () => {
+    const { context, page, problems } = await visit(engine, "", { viewport: { width: 800, height: 600 } });
+    try {
+      const poor = await page.evaluate(async () => {
+        const [{ Scene, HUD, FIELD, jumpOf }, game, { buildModel, sampleProfile }, { resolveTheme }] = await Promise.all(
+          ["/scene.js", "/src/game.js", "/src/index.js", "/src/themes.js"].map((file) => import(file)));
+        const model = buildModel(sampleProfile());
+        const field = game.plant(model);
+        const scene = new Scene(document.createElement("canvas"), { theme: resolveTheme("pasture", "dark"), animal: "cow", model, field });
+        const poor = [];
+        for (const [w, h, ratio] of [[390, 844, 3], [844, 390, 3], [768, 1024, 2], [1280, 800, 1], [1440, 900, 1], [1920, 1080, 1]]) {
+          scene.resize(w, h, ratio);
+          // The ship is 84 units wide and its dome ends 34 above the hatch. A message in the bar takes 20.
+          if (scene.hatch - 34 < HUD + 20) poor.push(`${w}x${h}: the bar covers the dome`);
+          if (Math.abs(scene.H - scene.below - 24 - FIELD - scene.ground) > 2 || (!scene.map && scene.below)) poor.push(`${w}x${h}: a hole under the months`);
+          for (const x of [0, field.width]) {
+            const round = game.newRound(field);
+            round.ship.x = x;
+            for (let i = 0; i < 200; i++) scene.follow(round, 0.05);
+            // Where the view moves, it goes far enough for all of the ship.
+            if (!scene.whole && (x - 42 < scene.cam || x + 42 > scene.cam + scene.W)) poor.push(`${w}x${h}: half a ship at ${x}`);
+          }
+        }
+        // A dog that bites is seen to leap, and to come down again.
+        const arc = [0, 0.1, 0.4].map((t) => jumpOf({ mood: "proud", t }));
+        if (!(arc[0] > 0 && arc[1] > arc[0] && arc[1] < 1 && arc[2] === 1)) poor.push(`the bite: ${arc}`);
+        return poor;
+      });
+      assert.deepEqual(poor, []);
+      assert.deepEqual(problems, []);
+    } finally { await context.close(); }
+  });
+
   test(`every theme draws the game in colours it has in ${engine}`, async () => {
     const { context, page, problems } = await visit(engine, "", { viewport: { width: 800, height: 600 } });
     try {
