@@ -275,7 +275,13 @@ for (const engine of ENGINES) {
           }
           if (i === 3) {
             await shot("middle");
-            await page.evaluate(() => dispatchEvent(new Event("blur")));
+            // A tab that goes to the back, or a window that loses the keyboard.
+            await page.evaluate((away) => {
+              if (!away) return dispatchEvent(new Event("blur"));
+              Object.defineProperty(document, "hidden", { value: true, configurable: true });
+              document.dispatchEvent(new Event("visibilitychange"));
+              delete document.hidden;
+            }, touch);
             assert.equal(await note(), "Paused.");
             const still = await page.evaluate(() => document.querySelector("#pasture").toDataURL());
             await page.clock.runFor(5000);
