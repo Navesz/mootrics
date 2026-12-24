@@ -166,6 +166,17 @@ test("time runs out, but what is already on its way still counts", () => {
   assert.equal(dropped.taken, 0);
 });
 
+test("whatever is in the air when a round ends still comes down", () => {
+  const round = lone();
+  Object.assign(round, { phase: "play", time: 0.8 });
+  run(round, (r) => ({ aim: 400, beam: r.time > 0 }), (r) => r.phase === "over");
+  assert.equal(round.herd[0].state, "fall");
+  Object.assign(round.dog, { mood: "leap", t: RULES.crouch + 0.1 });
+  for (let i = 0; i < 120; i++) step(round, { aim: 100, beam: true }, DT);
+  assert.deepEqual([round.herd[0].state, round.herd[0].alt, round.dog.mood, round.dog.v], ["graze", 0, "run", 0]);
+  assert.equal(round.taken, 0);
+});
+
 test("one finger flies and beams", () => {
   const round = lone({ others: [500] });
   assert.equal(animalAt(round, 415), 400);

@@ -21,7 +21,7 @@ export const RULES = {
   /** The beam reaches `hold` to each side. An animal that swings further out than `slip` falls. */
   hold: 23, slip: 30, string: 48, drag: 2.6, charge: 0.12, jam: 1.2, lift: 640, crowd: 1.2,
   /** The dog leaps this high. `gap` is how close to the beam it has to be, and `crouch` the warning it gives. */
-  reach: 56, gap: 24, crouch: 0.3, air: 0.42, run: 155, trot: 65, awake: 1.25, proud: 1.3,
+  reach: 56, gap: 24, crouch: 0.3, air: 0.42, run: 155, trot: 65, awake: 1.25, proud: 1.6,
 };
 
 /** One field for everybody: the same year on a phone and on a desktop, or a score would mean nothing. */
@@ -117,6 +117,15 @@ export function animalAt(round, x) {
 /** One finger both steers and beams: the beam comes on where the ship arrives, and stays on while it only drifts. */
 export const thumb = (round, aim, was) => Math.abs(aim - round.ship.x) < (was ? 64 : 15);
 
+/** The way down, for an animal the beam has let go of. */
+function fall(a, field, dt, say) {
+  a.v -= 1100 * dt;
+  a.u *= Math.exp(-2 * dt);
+  a.x = clamp(a.x + a.u * dt, 8, field.width - 8);
+  a.alt += a.v * dt;
+  if (a.alt <= 0) { Object.assign(a, { alt: 0, v: 0, u: 0, state: "graze", t: 0 }); say("land", { animal: a }); }
+}
+
 /**
  * Moves the round on by `dt`, always the same small step. `input` is `steer` from -1 to 1, or `aim`,
  * a place to fly to, and whether the `beam` is held. What happened is left in `round.events`.
@@ -126,7 +135,15 @@ export function step(round, input, dt = 1 / 120) {
   round.events.length = 0;
   const say = (type, more) => round.events.push({ type, ...more });
   round.clock += dt;
-  if (round.phase === "over") { ship.power = Math.max(0, ship.power - dt / 0.2); return round; }
+  if (round.phase === "over") {
+    // Nothing counts any more, but whatever is in the air still comes down.
+    ship.power = Math.max(0, ship.power - dt / 0.2);
+    dog.t += dt;
+    dog.v = 0;
+    if (dog.mood === "leap" && dog.t > RULES.crouch + RULES.air) Object.assign(dog, { mood: "run", t: 0 });
+    for (const a of herd) if (a.state === "fall") fall(a, field, dt, say);
+    return round;
+  }
   // Flying costs nothing. The clock starts with the first beam.
   if (round.phase === "ready" && input.beam) { round.phase = "play"; say("go"); }
 
@@ -178,13 +195,7 @@ export function step(round, input, dt = 1 / 120) {
           say("taken", { animal: a });
         }
       }
-    } else if (a.state === "fall") {
-      a.v -= 1100 * dt;
-      a.u *= Math.exp(-2 * dt);
-      a.x = clamp(a.x + a.u * dt, 8, field.width - 8);
-      a.alt += a.v * dt;
-      if (a.alt <= 0) { Object.assign(a, { alt: 0, v: 0, u: 0, state: "graze", t: 0 }); say("land", { animal: a }); }
-    }
+    } else if (a.state === "fall") fall(a, field, dt, say);
   }
   const up = herd.filter((a) => a.state === "up");
   round.stats.haul = Math.max(round.stats.haul, up.length);
