@@ -514,7 +514,12 @@ for (const engine of ENGINES) {
               // The dome ends 34 above the hatch.
               if (HUD + 14 * lines.length + 6 > scene.hatch - 34) poor.push(`${said} covers the ship`);
             };
-            for (const event of events) { scene.hear({ ...round, events: [event] }); check(true); }
+            for (const event of events) {
+              scene.hear({ ...round, events: [event] });
+              check(true);
+              // Trying again on the spot is what a beginner does and what the dog waits for, so the bar says to leave.
+              if (event.type === "bite" && !/Fly off/.test(scene.lines().map((l) => l.text).join(" "))) poor.push(`${theme} ${w}x${h}: a bite with no way out`);
+            }
             for (const hands of Object.values(WORDS)) for (const words of Object.values(hands)) {
               const mine = words.map((text) => text.replace("GUARD", scene.voice.guard));
               for (const lead of [[], ...goals]) { scene.tell(mine, { lead }); check(true); }
