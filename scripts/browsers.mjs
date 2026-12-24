@@ -1,6 +1,7 @@
 // Looks at the images and the playground in Chromium, Firefox and WebKit. CI runs it on every pull request.
 // Playwright is only here, never in package.json. To run it yourself:
 //   npm install --no-save playwright && npx playwright install && node --test scripts/browsers.mjs
+// For one part of it: ENGINES=chromium node --test --test-name-pattern="keyboard in chromium" scripts/browsers.mjs
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -13,7 +14,7 @@ import { still } from "../src/share.js";
 import { capitals } from "../src/util.js";
 
 const playwright = createRequire(import.meta.url)("playwright"); // require() also honours NODE_PATH
-const ENGINES = ["chromium", "firefox", "webkit"];
+const ENGINES = (process.env.ENGINES ?? "chromium,firefox,webkit").split(",");
 const root = fileURLToPath(new URL("..", import.meta.url));
 const shots = process.env.SHOTS ?? `${root}/.shots`;
 const now = Date.UTC(2026, 11, 20);
@@ -180,8 +181,9 @@ async function visit(engine, address, { down, ...options } = {}) {
     window.sent = [];
     navigator.share = async ({ text, url }) => { window.sent.push(`${text} ${url}`); };
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text) => { window.sent.push(text); } } });
-    // Events made by hand have no pointer a browser could capture.
-    Element.prototype.setPointerCapture = () => {};
+    // The finger below is made by hand, so there is no pointer a browser could capture for it.
+    const capture = Element.prototype.setPointerCapture;
+    Element.prototype.setPointerCapture = function (id) { if (id !== 7) capture.call(this, id); };
   });
   await page.goto(`http://localhost:8798/${address}`);
   return { context, page, problems };
@@ -229,11 +231,12 @@ for (const engine of ENGINES) {
     } finally { await context.close(); }
   });
 
-  for (const [hands, viewport] of [["the keyboard", { width: 1440, height: 900 }], ["one finger", { width: 390, height: 844 }]]) {
+  for (const [hands, viewport] of [["the keyboard", { width: 1440, height: 900 }], ["the keyboard, on a narrow window", { width: 390, height: 844 }], ["the mouse", { width: 1920, height: 1080 }], ["one finger", { width: 390, height: 844 }]]) {
     test(`a round can be played from start to end with ${hands} in ${engine}`, async (t) => {
       const touch = hands === "one finger";
+      const mouse = hands === "the mouse";
       const { context, page, problems } = await visit(engine, "favicon.svg", { viewport, hasTouch: touch });
-      const shot = (name) => page.screenshot({ path: `${shots}/game-${engine}-${touch ? "touch" : "keys"}-${name}.png` });
+      const shot = (name) => page.screenshot({ path: `${shots}/game-${engine}-${touch ? "touch" : mouse ? "mouse" : "keys"}-${viewport.width}-${name}.png` });
       const note = () => page.textContent("#game-status");
       try {
         // The page's own clock is wound by hand from here on, so 45 seconds take as long as they take to draw.
@@ -253,6 +256,13 @@ for (const engine of ENGINES) {
             await page.clock.runFor(2600);
             await touches("pointerup", x, y);
             await page.clock.runFor(100);
+          } else if (mouse) {
+            await page.mouse.move(viewport.width * [0.2, 0.7, 0.5, 0.85, 0.35][i % 5], viewport.height * 0.6);
+            await page.clock.runFor(600);
+            await page.mouse.down();
+            await page.clock.runFor(2100);
+            await page.mouse.up();
+            await page.clock.runFor(50);
           } else {
             const way = Math.floor(i / 3) % 2 ? "ArrowLeft" : "ArrowRight";
             await page.keyboard.down(way);
@@ -300,6 +310,8 @@ for (const engine of ENGINES) {
         assert.ok(await page.isHidden("#ending"));
         await page.keyboard.press("Escape");
         await page.waitForSelector("#game", { state: "hidden" });
+        // A dialog is gone a moment before it says so, and the page tidies up after it when it does.
+        await page.waitForSelector("html:not(.playing)");
         assert.equal(await page.evaluate(() => document.activeElement.id), "play");
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page scrolls sideways");
         assert.deepEqual(problems, []);
@@ -320,6 +332,64 @@ for (const engine of ENGINES) {
       await page.waitForSelector("#game[open]");
       await page.click("#leave");
       await page.waitForSelector("#game", { state: "hidden" });
+      assert.deepEqual(problems, []);
+    } finally { await context.close(); }
+  });
+
+  test(`the game holds still for people who ask for less motion in ${engine}`, async () => {
+    const moves = async (reducedMotion) => {
+      const { context, page, problems } = await visit(engine, "?play=1", { viewport: { width: 1000, height: 700 }, reducedMotion });
+      try {
+        await page.waitForSelector("#game[open]");
+        const look = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => ok(document.querySelector("#pasture").toDataURL()))));
+        await page.waitForTimeout(500);
+        const first = await look();
+        await page.waitForTimeout(700);
+        const second = await look();
+        assert.deepEqual(problems, []);
+        return first !== second;
+      } finally { await context.close(); }
+    };
+    assert.ok(await moves("no-preference"), "nothing moves, so this test would prove nothing");
+    assert.ok(!(await moves("reduce")), "still moving");
+  });
+
+  test(`the bar at the top has room for all it says in ${engine}`, async () => {
+    const { context, page, problems } = await visit(engine, "", { viewport: { width: 800, height: 600 } });
+    try {
+      const tight = await page.evaluate(async () => {
+        const [{ Scene, HUD }, { Observatory }, { WORDS }, game, { buildModel, sampleProfile }, { resolveTheme }] = await Promise.all(
+          ["/scene.js", "/observatory.js", "/play.js", "/src/game.js", "/src/index.js", "/src/themes.js"].map((file) => import(file)));
+        const model = buildModel({ ...sampleProfile(), login: "a-very-long-login-of-39-characters-okay" });
+        const field = { ...game.plant(model), total: 99_999 };
+        const poor = [];
+        for (const [Place, theme] of [[Scene, "pasture"], [Observatory, "observatory"]]) {
+          const scene = new Place(document.createElement("canvas"), { theme: resolveTheme(theme, "dark"), animal: "cow", model, field });
+          const round = game.newRound(field);
+          const [animal] = round.herd.filter((a) => a.prize);
+          const events = [{ type: "taken", animal }, { type: "bite" }, { type: "drop", why: "swung out", animal }, { type: "hurry" }, { type: "time" }];
+          const inBar = [];
+          const { write } = scene;
+          scene.write = (text, x, y, options) => { const w = write.call(scene, text, x, y, options); inBar.push({ text, from: x, to: x + w }); return w; };
+          // The narrowest phones, and the narrowest window with a name in the bar.
+          for (const [w, h, ratio] of [[320, 844, 3], [360, 844, 3], [900, 700, 1], [1440, 900, 1]]) {
+            scene.resize(w, h, ratio);
+            const check = () => { if (scene.wide(scene.wording()) > scene.W) poor.push(`${theme} ${w}: ${scene.wording()}`); };
+            for (const event of events) { scene.hear({ ...round, events: [event] }); check(); }
+            for (const hands of Object.values(WORDS)) for (const words of Object.values(hands)) { scene.tell(words); check(); }
+            // The seconds at their largest, beside a big score to beat.
+            for (const beat of [0, 412, 99_998]) {
+              inBar.length = 0;
+              Object.assign(scene, { beat, shown: 98_765, news: null });
+              scene.drawTop({ ...round, phase: "play", time: 8.95, taken: beat ? beat - 1 : 98_765 }, 0);
+              inBar.sort((a, b) => a.from - b.from).forEach((b, i, all) => { if (i && b.from < all[i - 1].to + 2) poor.push(`${theme} ${w}: ${all[i - 1].text} runs into ${b.text}`); });
+              if (inBar.at(-1).to > scene.W - 40 / scene.css) poor.push(`${theme} ${w}: ${inBar.at(-1).text} runs into the way out`);
+            }
+          }
+        }
+        return poor;
+      });
+      assert.deepEqual(tight, []);
       assert.deepEqual(problems, []);
     } finally { await context.close(); }
   });
