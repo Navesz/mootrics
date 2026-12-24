@@ -28,6 +28,13 @@ const best = {
 const PLACES = { observatory: Observatory };
 const place = (canvas, options) => new (PLACES[options.theme.name] ?? Scene)(canvas, options);
 
+/** What the bar says about the hands, the longest wording first: a narrow window can still have a keyboard. */
+export const WORDS = {
+  touch: { how: ["Touch and hold"], paused: ["Paused. Touch to go on", "Touch to go on"] },
+  keys: { how: ["Arrows or mouse to fly. Hold space or click to beam.", "Arrows to fly, space to beam", "Arrows and space"], paused: ["Paused. Press P to go on", "Press P to go on"] },
+};
+const words = () => WORDS[coarse.matches ? "touch" : "keys"];
+
 let game = null;
 
 /**
@@ -62,8 +69,7 @@ function start() {
 function invite() {
   const touch = coarse.matches;
   game.scene.hint = touch;
-  const how = touch ? "Touch and hold" : "Arrows or mouse to fly. Hold space or click to beam.";
-  game.scene.tell(how, { for: Infinity });
+  game.scene.tell(words().how, { for: Infinity });
   announce(touch ? "Touch an animal and hold to beam it up. The clock starts with your first beam." : "Left and right arrows fly, hold space to beam. The clock starts with your first beam.");
 }
 
@@ -185,7 +191,7 @@ function pause() {
   game.pointer = null;
   if (game.mouse) game.mouse.down = false;
   game.news = game.scene.news;
-  game.scene.tell(coarse.matches ? "Paused. Touch to go on" : "Paused. Press P to go on", { for: Infinity });
+  game.scene.tell(words().paused, { for: Infinity });
   game.scene.news.age = 1;
   game.scene.draw(game.round, game.last / 1000);
   announce("Paused.");

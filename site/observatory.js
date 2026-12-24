@@ -1,6 +1,6 @@
 import { CELL, RULES, TILE } from "./src/game.js";
 import { clamp, lerp, mix, mulberry32 } from "./src/util.js";
-import { FIELD, HUD, Scene, canvasOf, ease } from "./scene.js";
+import { FIELD, HUD, Scene, canvasOf, ease, jumpOf } from "./scene.js";
 
 const MONO = "ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace";
 const TURN = Math.PI * 2;
@@ -168,12 +168,12 @@ export class Observatory extends Scene {
   drawDog(round) {
     const { pen, t, ground } = this;
     const { dog } = round;
-    const jump = clamp((dog.t - RULES.crouch) / RULES.air, 0, 1);
-    const leap = dog.mood === "leap" ? Math.sin(jump * Math.PI) * (RULES.reach - 8) : 0;
+    const jump = jumpOf(dog);
+    const leap = Math.sin(jump * Math.PI) * (RULES.reach - 8);
     const wait = dog.mood === "leap" && jump === 0;
     const y = ground + dog.row * CELL + 6 - leap;
     const size = wait ? 5 + (this.calm ? 1 : Math.sin(dog.t * 50) * 1.5) : 6.5;
-    const back = dog.mood === "leap" && jump > 0 ? [0, 26 * Math.cos(jump * Math.PI)] : [-clamp(dog.v * 0.28, -44, 44), -3];
+    const back = jump > 0 && jump < 1 ? [0, 26 * Math.cos(jump * Math.PI)] : [-clamp(dog.v * 0.28, -44, 44), -3];
     for (let i = 7; i > 0; i--) this.disc(dog.x + (back[0] * i) / 7, y + (back[1] * i) / 7, size * (1 - i / 9), t.accent2, 0.16);
     this.glow(dog.x, y, 24, t.accent2, 0.9);
     this.disc(dog.x, y, size, t.accent2);

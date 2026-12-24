@@ -11,9 +11,10 @@ const PX = 2;
 export const HUD = 30;
 const MONTHS = 24;
 export const FIELD = 7 * CELL;
-/** Room for the ship above the hatch. */
-const SHIP = 44;
-const MARGIN = 34;
+/** Room for the ship above the hatch, clear of the bar when it has something to say. */
+const SHIP = 54;
+/** Past the ends of the year, so half a ship still fits there. */
+const MARGIN = 44;
 
 export const canvasOf = (width, height) => Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.ceil(width)), height: Math.max(1, Math.ceil(height)) });
 /** A sprite at one pixel per letter, to be drawn as large as needed without smoothing. */
@@ -26,6 +27,8 @@ function stamp(rows, colors) {
 /** What the animal on the best days of the year is dyed in, letter by letter. */
 const GOLD = { W: "#ffd84d", B: "#c08a1c", S: "#dba936", D: "#a86f12" };
 export const ease = (t) => 1 - (1 - clamp(t, 0, 1)) ** 3;
+/** How far through its leap the dog is. Its teeth close on the way up, and it still has to come down with what it won. */
+export const jumpOf = (dog) => clamp(dog.mood === "leap" ? (dog.t - RULES.crouch) / RULES.air : dog.mood === "proud" ? 0.3 + dog.t / RULES.air : 0, 0, 1);
 
 /** An animal standing, and the same one with its legs in the air, two ways. */
 function posesOf(animal, colors = animal.colors) {
@@ -46,7 +49,7 @@ function posesOf(animal, colors = animal.colors) {
 
 export class Scene {
   /** What this place calls things. */
-  voice = { place: "farm", many: "in one beam", prize: "The best days of the year", bite: "The dog won that one", woof: DOG.says };
+  voice = { place: "farm", many: "in one beam", prize: "The best of the year", bite: "The dog won that one", woof: DOG.says };
 
   /** `calm` is for people who ask for less motion: nothing shakes, blinks or drifts. */
   constructor(canvas, { theme, animal, model, field, calm = false }) {
@@ -103,7 +106,7 @@ export class Scene {
     this.map = this.whole ? null : { cell: Math.max(PX, Math.floor((this.W - 16) / 53 / PX) * PX) };
     /** What lies below the months: the year in small, and a place to rest a thumb. */
     this.below = this.map ? clamp(spare * 0.72, 0, 170) : 0;
-    if (this.map && this.below < 7 * this.map.cell + 16) this.map = null;
+    if (this.map && this.below < 7 * this.map.cell + 16) Object.assign(this, { map: null, below: 0 });
     this.ground = Math.round((this.H - MONTHS - this.below - FIELD) / PX) * PX;
     this.hatch = this.ground - this.rise;
     if (this.map) Object.assign(this.map, { x: Math.round((this.W - 53 * this.map.cell) / 2), y: this.ground + FIELD + MONTHS + 8 });
@@ -227,7 +230,9 @@ export class Scene {
   }
 
   // --- what just happened -----------------------------------------------------------------------
-  tell(text, { for: time = 1.8, loud = false } = {}) { this.news = { text, left: time, age: 0, loud }; }
+  /** Says something in the bar. Given more than one wording, the first that fits is the one people see. */
+  tell(words, { for: time = 1.8, loud = false } = {}) { this.news = { words: [words].flat(), left: time, age: 0, loud }; }
+  wording() { const { words } = this.news; return words.find((w) => this.wide(w) <= this.W - 8) ?? words.at(-1); }
 
   hear(round) {
     const { herd } = round;
@@ -367,6 +372,13 @@ export class Scene {
     return width;
   }
 
+  /** As much of a text as there is room for. */
+  clip(text, room) {
+    let n = text.length;
+    while (n > 1 && this.wide(n < text.length ? `${text.slice(0, n)}\u2026` : text) > room) n--;
+    return n < text.length ? `${text.slice(0, n)}\u2026` : text;
+  }
+
   put(image, x, y, w = image.width * PX, h = image.height * PX) { this.pen.drawImage(image, x, y, w, h); }
   box(color, x, y, w, h, alpha = 1) { const { pen } = this; pen.globalAlpha = alpha; pen.fillStyle = color; pen.fillRect(x, y, w, h); pen.globalAlpha = 1; }
   snap(n) { return Math.round(n * this.scale) / this.scale; }
@@ -476,13 +488,13 @@ export class Scene {
     const speed = Math.abs(dog.v);
     let image = this.dog.sit;
     let lift = 0;
-    const jump = (dog.t - RULES.crouch) / RULES.air;
-    if (dog.mood === "leap" && jump > 0) {
+    const jump = jumpOf(dog);
+    if (jump > 0 && jump < 1) {
       image = this.dog.leap;
-      lift = Math.sin(clamp(jump, 0, 1) * Math.PI) * (RULES.reach - 12);
+      lift = Math.sin(jump * Math.PI) * (RULES.reach - 12);
     } else if (dog.mood === "leap") image = this.dog.crouch;
     else if (dog.mood === "run" && speed > 8) image = this.dog.run[Math.floor(now * (4 + speed / 14)) % 2];
-    const left = dog.mood === "leap" ? round.ship.x < dog.x : speed > 8 ? dog.v < 0 : round.ship.x < dog.x;
+    const left = dog.mood === "leap" || (jump > 0 && jump < 1) ? round.ship.x < dog.x : speed > 8 ? dog.v < 0 : round.ship.x < dog.x;
     pen.save();
     pen.translate(this.snap(dog.x), this.snap(ground + dog.row * CELL + TILE - lift));
     this.box("#000000", -16, -2, 32, 4, lift ? 0 : 0.22);
@@ -589,9 +601,8 @@ export class Scene {
       const text = `+${thousands(n.sum)}`;
       const w = this.wide(text, 3) + 10;
       const x = clamp(this.snap(n.x), this.cam + w / 2 + 2, this.cam + W - w / 2 - 2);
-      this.pen.globalAlpha = 1;
-      this.box(t.ui, x - w / 2, this.snap(y) - 5, w, 25, clamp((0.9 - n.age) * 5, 0, 1));
-      if (n.age < 0.82) this.write(text, x, this.snap(y), { px: 3, fill: n.gold ? t.accent2 : t.accent, anchor: "middle" });
+      this.box(t.ui, x - w / 2, this.snap(y) - 5, w, 25);
+      this.write(text, x, this.snap(y), { px: 3, fill: n.gold ? t.accent2 : t.accent, anchor: "middle" });
     }
     // Somebody is coming who is not on the screen yet.
     const { dog, ship } = round;
@@ -630,6 +641,16 @@ export class Scene {
     this.box(t.ui, x - 5, map.y + tall + 12, 2, 4); this.box(t.ui, x - 1, map.y + tall + 12, 2, 4); this.box(t.ui, x + 3, map.y + tall + 12, 2, 4);
   }
 
+  /** How large the score can be for the most this year has to give, so that it never changes size half way. */
+  scoreSize(room) {
+    const most = thousands(this.field.total);
+    for (const px of [3, 2]) for (const short of this.beat > 9999 ? [false, true] : [false]) {
+      const tail = this.beat ? (short ? `/${Math.ceil(this.beat / 1000)}K` : `/${thousands(this.beat)}`) : "100%";
+      if (this.wide(most, px) + 8 + this.wide(tail) <= room) return { px, short };
+    }
+    return { px: 2, short: this.beat > 9999 };
+  }
+
   /** The thin bar at the top. It is the only place the game talks to the player. */
   drawTop(round, now) {
     const { t, W } = this;
@@ -638,19 +659,21 @@ export class Scene {
     this.box(t.uiLine, 0, HUD - PX, W, PX);
     const share = round.time / RULES.seconds;
     this.box(late ? t.accent2 : t.accent, 0, HUD - PX, this.snap(W * share), PX);
-    const wide = W > 500;
     const seconds = late && round.time > 0 ? round.time.toFixed(1) : String(Math.ceil(round.time));
     const grow = late && !this.calm && round.time > 0 && round.time % 1 > 0.82;
     if (!this.photo) this.write(seconds, 12, grow ? 6 : 8, { px: grow ? 4 : 3, fill: late ? t.accent2 : t.text });
-    if (wide) this.write(round.field.login, this.photo ? 14 : 62, 11, { fill: t.accent });
     const score = thousands(Math.round(this.shown));
     const ahead = this.beat && round.taken > this.beat;
-    const tail = this.beat && !ahead ? `/${thousands(this.beat)}` : `${percent({ field: round.field, taken: Math.round(this.shown) })}%`;
-    const px = 3;
+    // The score keeps to the middle, clear of the seconds at their largest and of the way out.
+    const from = this.photo ? 14 : 12 + this.wide("8.8", 4) + 10;
+    const to = this.photo ? W - 14 : W - 48 / this.css;
+    const { px, short } = this.scoreSize(to - from);
+    const tail = this.beat && !ahead ? `/${short ? `${Math.ceil(this.beat / 1000)}K` : thousands(this.beat)}` : `${percent({ field: round.field, taken: Math.round(this.shown) })}%`;
     const w = this.wide(score, px) + 8 + this.wide(tail);
-    const x = Math.round(W / 2 - w / 2);
-    this.write(score, x, 8 - Math.round(this.bump * 2), { px, fill: ahead ? t.accent2 : t.text });
+    const x = Math.round(clamp(W / 2 - w / 2, from, Math.max(from, to - w)));
+    this.write(score, x, 8 + (3 - px) * 3 - Math.round(this.bump * 2), { px, fill: ahead ? t.accent2 : t.text });
     this.write(tail, x + this.wide(score, px) + 8, 11, { fill: t.muted });
+    if (W > 500) this.write(this.clip(round.field.login, x - from - 14), from, 11, { fill: t.accent });
     if (this.photo) for (const [bx, by, bw, bh] of [[0, 0, W, PX], [0, this.H - PX, W, PX], [0, 0, PX, this.H], [W - PX, 0, PX, this.H]]) this.box(t.uiLine, bx, by, bw, bh);
     const news = this.news;
     if (!news) return;
@@ -663,7 +686,7 @@ export class Scene {
     pen.clip();
     this.box(news.loud ? t.accent2 : t.ui, 0, y, W, 18);
     this.box(news.loud ? t.accent2 : t.uiLine, 0, y + 18, W, PX);
-    this.write(news.text, W / 2, y + 4, { fill: news.loud ? t.ui : t.text, anchor: "middle" });
+    this.write(this.wording(), W / 2, y + 4, { fill: news.loud ? t.ui : t.text, anchor: "middle" });
     pen.restore();
   }
 }
