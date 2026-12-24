@@ -3,18 +3,20 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fetchProfile } from "./github.js";
-import { OPTIONS, parseOptions, renderAll, snippet } from "./index.js";
+import { OPTIONS, PANELS, VARIANTS, parseOptions, renderAll, snippet } from "./index.js";
 
 const input = (name) => (process.env[`INPUT_${name.toUpperCase()}`] ?? "").trim();
 
 /** Either of these on the tip of a branch says mootrics drew it. Every version so far writes both. */
 const MESSAGE = "Draw the pasture";
 const SIGNATURE = "Drawn by [mootrics]";
+/** Every file mootrics ever puts there. Anything else on the branch is somebody's work. */
+const OURS = new Set(["README.md", ...PANELS.flatMap((panel) => VARIANTS.map((v) => `${panel}${v.suffix}.svg`))]);
 
 /**
  * Publishes the images as the only commit of their own branch. The branch is replaced
  * on every run, so the profile's history never fills up with "update stats" commits.
- * A branch that somebody else filled is left alone.
+ * A branch that holds anything mootrics did not draw is left alone.
  */
 export function publish(files, { url, branch, token, server = "https://github.com" }) {
   const dir = mkdtempSync(join(tmpdir(), "mootrics-"));
@@ -43,8 +45,13 @@ export function publish(files, { url, branch, token, server = "https://github.co
       git("fetch", "-q", "--depth=1", url, ref);
       return git("rev-parse", "FETCH_HEAD").trim();
     });
-    if (tip && git("log", "-1", "--format=%s", tip).trim() !== MESSAGE && !readme().startsWith(SIGNATURE)) {
-      throw new Error(`branch: "${branch}" already exists and mootrics did not draw it, so it was left alone. Set branch to a name nothing else uses, or delete "${branch}" yourself if you no longer need it.`);
+    if (tip) {
+      const signed = git("log", "-1", "--format=%s", tip).trim() === MESSAGE || readme().startsWith(SIGNATURE);
+      const stranger = git("ls-tree", "-z", "--name-only", tip).split("\0").find((name) => name && !OURS.has(name));
+      if (!signed || stranger) {
+        const why = signed ? `holds "${stranger}", which mootrics did not draw` : "already exists and mootrics did not draw it";
+        throw new Error(`branch: "${branch}" ${why}, so it was left alone. Set branch to a name nothing else uses, or delete "${branch}" yourself if you no longer need it.`);
+      }
     }
     step("push", () => {
       git("checkout", "-q", "--orphan", branch);

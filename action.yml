@@ -54,7 +54,7 @@ inputs:
     required: false
     default: ""
   branch:
-    description: "Branch that holds the images. It is replaced on every run. A branch mootrics did not draw is left alone, and the run stops."
+    description: "Branch that holds the images. It is replaced on every run, so give it a name nothing else uses. If it holds anything mootrics did not draw, the run stops and leaves it alone."
     required: false
     default: "mootrics"
   token:

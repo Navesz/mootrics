@@ -127,14 +127,14 @@ Everything goes under `with:` in the workflow. All of it is optional.
 | `herd` | `7` | How many animals graze, one on each of your busiest days, 1 to 10 |
 | `speed` | `1` | From `0.5` (calm) to `2` (panic) |
 | `panels` | `abduction` | `abduction`, `rhythm`, `herd`, `stars`, or `all`. In the observatory: `stars`, `rhythm` or `herd`, starting from `stars` |
-| `title` | your login | Name on the scoreboard, in any alphabet. What the pixel font cannot spell is set in the reader's own font |
+| `title` | your login | Name on the scoreboard. Since v1.1.0 it can be in any alphabet: a name the pixel font cannot spell is set in the reader's own font. The pixel font leaves emoji out |
 | `headline` | | A sentence about you, on the `stars` image |
-| `subline` | your top languages | The small line under the headline, in the `observatory` |
+| `subline` | your top languages | The small line under the headline, in the `observatory`. Since v1.1.0 |
 | `exclude` | | Repositories to leave out, comma separated |
 | `colors` | | Your own colours over the theme: `beam=#ff00aa, barn=#224488` |
 | `shading` | `even` | `even` gives each shade of green a quarter of your active days, so one huge day does not leave the rest of the field bare. `github` copies the shades on your profile |
 | `user` | repository owner | Draw somebody else |
-| `branch` | `mootrics` | Where the images go. The branch is replaced on every run. If it already holds something mootrics did not draw, the run stops and leaves it alone |
+| `branch` | `mootrics` | Where the images go. The branch is replaced on every run, so give it a name nothing else uses. Since v1.1.0, if it holds anything mootrics did not draw, the run stops and leaves it alone |
 | `token` | the workflow's own | Rarely needed. The default already reads public data and saves the images |
 
 <details>
