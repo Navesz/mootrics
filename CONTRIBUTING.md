@@ -42,7 +42,7 @@ A theme can also bring its own drawing code. `observatory` does: it lists the im
 
 ## Change the game
 
-The rules are in [`src/game.js`](src/game.js), which knows nothing about screens, and the drawing is in [`site/scene.js`](site/scene.js). It uses your animals and themes as they are. `npm test` flies a hundred rounds with the players in [`scripts/pilots.mjs`](scripts/pilots.mjs) and fails when a careless one takes much more or less than a third of the year. `node scripts/clip.mjs` films the clip in the README again.
+The rules are in [`src/game.js`](src/game.js), which knows nothing about screens, and the drawing is in [`site/scene.js`](site/scene.js). It uses your animals and themes as they are. `npm test` flies a hundred rounds with the players in [`scripts/pilots.mjs`](scripts/pilots.mjs) and fails when a careless one takes much more or less than a third of the year. `node scripts/clip.mjs` films both clips in the README again, the wide one and the close-up for phones.
 
 ## Pull requests
 
