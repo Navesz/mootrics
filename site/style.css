@@ -27,6 +27,8 @@ button:hover { filter: brightness(1.12); }
 #preview.phone { max-width: 390px; margin-inline: auto; }
 #preview img { width: 100%; height: auto; display: block; }
 .hand { margin-top: 12px; }
+#play { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+#play svg { height: 21px; width: auto; }
 button.quiet { min-height: 44px; padding: 0 18px; border: 2px solid var(--line); background: none; color: var(--text); font-size: 15px; }
 button.quiet:hover { border-color: var(--muted); filter: none; }
 .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 40px; margin: 34px 0 60px; }
@@ -66,7 +68,31 @@ li p { margin: 0 0 10px; max-width: 68ch; }
 pre { margin: 0; padding: 16px; border: 2px solid var(--line); font: 13.5px/1.55 var(--mono); overflow: auto; max-height: 340px; background: color-mix(in srgb, var(--sky1) 28%, var(--ui)); }
 footer { color: var(--muted); font-size: 14px; border-top: 2px solid var(--line); margin-top: 56px; padding: 22px 0 48px; }
 footer p { max-width: 80ch; margin: 0 0 8px; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+html.playing { overflow: hidden; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--ui); color: var(--text); overscroll-behavior: contain; }
+#pasture { display: block; width: 100%; height: 100%; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#leave { position: absolute; top: 0; right: 0; height: calc(var(--hud) - 3px); min-width: 48px; padding: 0 16px; background: none; color: var(--muted); }
+#leave:hover { color: var(--text); filter: none; }
+#leave svg { width: 14px; height: 14px; display: block; margin: auto; }
+#ending { position: absolute; inset: var(--hud) 0 0; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+#ending > div { pointer-events: auto; background: var(--ui); border: 2px solid var(--line); border-width: 0 2px; width: min(600px, 100%); padding: 22px 28px 0; text-align: center; animation: drop .28s cubic-bezier(.2,.8,.2,1); }
+#ending p { margin: 0; font-size: 17px; text-wrap: balance; overflow-wrap: anywhere; }
+#ending #ending-score { font: 700 72px/1 var(--mono); color: var(--accent); margin-bottom: 14px; }
+#ending-score svg { height: 64px; width: auto; max-width: 100%; display: block; margin: auto; }
+#ending #ending-more { color: var(--muted); font-size: 15px; margin-top: 4px; }
+#ending .next { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding-block: 20px 24px; border-bottom-width: 2px; }
+#ending .next button { min-height: 46px; padding: 0 10px; }
+#again { grid-column: 1 / -1; }
+.tall #ending { justify-content: space-between; }
+.tall #ending > div { padding-inline: 16px; border-inline: 0; }
+.tall #ending .result { padding-bottom: 20px; border-bottom-width: 2px; }
+.tall #ending .next { min-height: var(--below); align-content: center; border-top-width: 2px; border-bottom: 0; animation-name: rise; }
+@keyframes drop { from { transform: translateY(-24px); opacity: 0; } }
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @media (max-width: 700px) {
+  .hand button { flex: 1; }
+  #play { flex-basis: 100%; justify-content: center; }
   .controls, .words { grid-template-columns: 1fr; }
   .words label + label { margin-top: 12px; }
   form { flex-wrap: wrap; }
@@ -75,4 +101,4 @@ footer p { max-width: 80ch; margin: 0 0 8px; }
   h1:not(.guest) br { display: none; }
   .code button { position: static; margin-bottom: 8px; padding: 10px 18px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

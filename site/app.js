@@ -1,11 +1,12 @@
 import { PANELS, THEMES, buildModel, fieldUrl, newFileUrl, panelsOf, parseOptions, renderPanel, sampleProfile, snippet, workflow } from "./src/index.js";
 import { fetchPublicProfile } from "./src/public.js";
-import { ANIMALS, ANIMAL_BOX } from "./src/sprites.js";
+import { ANIMALS, ANIMAL_BOX, MINI_UFO } from "./src/sprites.js";
 import { pixelText, sprite, textWidth } from "./src/pixel.js";
 import { resolveTheme } from "./src/themes.js";
-import { still } from "./src/share.js";
+import { challengeUrl, dareIn, still } from "./src/share.js";
 import { contrast, thousands } from "./src/util.js";
 import { download, paintCard, rasterize, send } from "./picture.js";
+import { play } from "./play.js";
 
 const $ = (s) => document.querySelector(s);
 const PANEL_NAMES = { abduction: "Abduction", rhythm: "Weeks", herd: "Languages", stars: "Repositories" };
@@ -15,6 +16,9 @@ const HEADLINE = ["Your contribution graph is a pasture. ", "Something is steali
 const USERNAME = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
 
 const params = new URLSearchParams(location.search);
+/** A score somebody sent along with the field. */
+let dare = dareIn(params);
+let playNow = dare > 0 || params.get("play") === "1";
 /** Whose field the address asks for, until it is on screen. */
 let wanted = USERNAME.test(params.get("u") ?? "") ? params.get("u") : "";
 const state = {
@@ -110,6 +114,7 @@ function offer() {
 
 function dress() {
   const t = THEMES[state.theme][state.mode];
+  $("#play").innerHTML = `<svg viewBox="0 0 32 14" shape-rendering="crispEdges" aria-hidden="true">${sprite(MINI_UFO, { G: "currentColor", H: "currentColor", M: "currentColor", D: "currentColor", L: "currentColor" })}</svg>${t.grass ? "Steal them yourself" : "Steal the stars"}`;
   const root = document.documentElement.style;
   const dark = contrast("#000000", t.accent) > contrast("#ffffff", t.accent);
   for (const [k, v] of Object.entries({ ui: t.ui, line: t.uiLine, text: t.text, muted: t.muted, accent: t.accent, accent2: t.accent2, sky0: t.sky[0], sky1: t.sky[2], "on-accent": dark ? "#000" : "#fff" })) root.setProperty(`--${k}`, v);
@@ -130,13 +135,15 @@ function code() {
   $("#repo-link").href = `https://github.com/${login}/${state.home.name}`;
   for (const el of document.querySelectorAll("[data-repo]")) el.textContent = `${login}/${state.home.name}`;
   for (const el of document.querySelectorAll("[data-new-repo]")) el.href = `https://github.com/new?name=${encodeURIComponent(login)}`;
-  history.replaceState({ mine: !state.guest }, "", fieldUrl(state.login || wanted, look, location.pathname));
+  const address = location.origin + location.pathname;
+  history.replaceState({ mine: !state.guest }, "", dare ? challengeUrl(state.login || wanted, look, dare, address) : fieldUrl(state.login || wanted, look, address));
 }
 
 /** Somebody who clicked a picture on a profile is looking at another person's field, and wants their own. */
 function greet() {
-  const [first, second] = state.guest ? [`This is ${state.login || wanted}\u2019s field. `, "Now see yours."] : HEADLINE;
-  $("h1").classList.toggle("guest", state.guest);
+  const whose = state.login || wanted ? `${state.login || wanted}` : "this field";
+  const [first, second] = dare ? [`Somebody stole ${thousands(dare)} contributions from ${whose}. `, "Take more."] : state.guest ? [`This is ${state.login || wanted}\u2019s field. `, "Now see yours."] : HEADLINE;
+  $("h1").classList.toggle("guest", state.guest || dare > 0);
   $("h1").replaceChildren(first, document.createElement("br"), second);
 }
 
@@ -167,7 +174,7 @@ function act(button, work, sorry) {
     setTimeout(() => { button.textContent = label; }, 1800);
   });
 }
-act($("#copy-link"), () => send({ url: location.href }), "This browser does not let a page copy. The address bar has the same link.");
+act($("#copy-link"), () => send({ url: fieldUrl(state.login, { ...state, panels: panels() }, location.origin + location.pathname) }), "This browser does not let a page copy. The address bar has the same link.");
 /** Always the wide drawing, which a phone's own is too narrow for, with every image that is on screen. */
 act($("#save-picture"), async () => {
   const options = settings();
@@ -178,6 +185,24 @@ act($("#save-picture"), async () => {
   download(await paintCard({ theme: t, title: model.login, line, call: "See your own field at" }, pictures), `mootrics-${state.login || "sample"}.png`);
   return "Saved";
 }, "The picture could not be made. A screenshot works too.");
+
+// --- the game -------------------------------------------------------------------
+function open() {
+  const bare = state.raw.days.every((d) => d.count === 0);
+  if (bare) say("There is nothing to steal in this field, so you are flying over a made-up one.");
+  play({
+    model: buildModel(bare ? sampleProfile() : state.raw), real: state.login !== "" && !bare, look: { theme: state.theme, animal: state.animal }, mode: state.mode, beat: dare,
+    onLeave({ yours } = {}) {
+      if (!yours) return $("#play").focus();
+      dare = 0;
+      greet();
+      code();
+      $("#login").focus();
+      $("#login").select();
+    },
+  });
+}
+$("#play").addEventListener("click", open);
 
 $("#new-file").addEventListener("click", (e) => {
   if (state.login && !state.guest) return;
@@ -196,6 +221,7 @@ let turn = 0;
 async function show(login, { guest = false } = {}) {
   if (!USERNAME.test(login)) return say("That is not a GitHub username. Letters, numbers and single hyphens only.", true);
   const mine = ++turn;
+  if (login !== wanted) dare = 0;
   say("Looking for cows…");
   $("#preview").classList.add("busy");
   try {
@@ -208,7 +234,10 @@ async function show(login, { guest = false } = {}) {
       ? `${n} contributions. GitHub is rate limiting this network, so repositories and languages are missing here. The Action is not affected.`
       : raw.total === 0 ? "No public contributions in the last year. The aliens came anyway." : `${n} contributions of prime grass.`, raw.partial);
     draw();
+    if (playNow) open();
+    playNow = false;
   } catch (error) {
+    playNow = false;
     if (mine !== turn) return;
     if (!state.login) { state.guest = false; greet(); }
     say(error.name === "TimeoutError" || error instanceof TypeError ? "Could not reach the contribution service. Check your connection and try again." : error.message, true);
@@ -231,6 +260,7 @@ addEventListener("resize", () => { if (narrow !== innerWidth <= 600) { narrow = 
 greet();
 draw();
 say("This field is made up. Type a username to see a real one.");
+if (playNow && !params.get("u")) { playNow = false; open(); }
 if (params.get("u")) {
   if (!state.guest) $("#login").value = params.get("u");
   show(params.get("u"), { guest: state.guest });

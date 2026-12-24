@@ -1,6 +1,7 @@
+import { SITE, fieldUrl } from "./install.js";
 import { SANS } from "./panels/chrome.js";
-import { fitText, pixelText, rect, textWidth } from "./pixel.js";
-import { emWidth, esc, round } from "./util.js";
+import { fitText, pixelText, rect, textWidth, toPixelText } from "./pixel.js";
+import { emWidth, esc, round, thousands } from "./util.js";
 
 /** What people pass on: a still of a field, framed so it says whose it is and where it came from. */
 const W = 1200;
@@ -10,6 +11,17 @@ const SHORTEST = 630;
 /** Pixels of the file per unit. At this size a square of the pasture is five by five and stays a square. */
 export const CARD_SCALE = 2;
 export const ADDRESS = "navesz.github.io/mootrics";
+
+/** A field with a score to beat on it. A score in an address can be made up, so it is a dare and not a record. */
+export function challengeUrl(login, look, score, base = SITE) {
+  const url = new URL(fieldUrl(login, { theme: look.theme, animal: look.animal }, base));
+  url.searchParams.set("beat", score);
+  return url.href;
+}
+/** The score in an address, or 0 when there is none that makes sense. */
+export const dareIn = (params) => (/^\d{1,7}$/.test(params.get("beat") ?? "") ? Number(params.get("beat")) : 0);
+
+export const boast = (score, login) => `I stole ${thousands(score)} ${score === 1 ? "contribution" : "contributions"} from ${login || "a made-up farm"}. Beat me:`;
 
 /** The picture somebody with reduced motion gets, which is also the one a still should show. */
 export const still = (svg) => svg.replace("@media (prefers-reduced-motion:reduce){*{animation:none!important}}", "*{animation:none!important}");
@@ -27,7 +39,7 @@ function words(t, text, y, px, fill) {
  */
 export function card({ theme: t, title, line, call, sizes }) {
   const wide = W - EDGE * 2;
-  const px = [10, 9, 8, 7, 6, 5].find((size) => textWidth(title, size) <= wide) ?? 4;
+  const px = [10, 9, 8, 7, 6, 5, 4].find((size) => textWidth(toPixelText(title), size) <= wide) ?? 3;
   const slots = [];
   let y = 148;
   for (const [w, h] of sizes) {

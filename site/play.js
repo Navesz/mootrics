@@ -1,0 +1,250 @@
+import { RULES, animalAt, newRound, percent, plant, rank, step, thumb } from "./src/game.js";
+import { pixelText, textWidth } from "./src/pixel.js";
+import { boast, challengeUrl } from "./src/share.js";
+import { resolveTheme } from "./src/themes.js";
+import { esc, thousands } from "./src/util.js";
+import { download, paintCard, send } from "./picture.js";
+import { Observatory } from "./observatory.js";
+import { HUD, Scene } from "./scene.js";
+
+/** The game: a dialog over the page, what the player's hands do, and one clock. */
+const $ = (s) => document.querySelector(s);
+const TICK = 1 / 120;
+const STEER = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
+const BEAM = new Set(["Space", "ArrowDown", "KeyS"]);
+
+const dialog = $("#game");
+const canvas = $("#pasture");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const coarse = matchMedia("(pointer: coarse)");
+
+/** The best this browser has seen, per field. Kept here and sent nowhere. */
+const best = {
+  read(login) { try { return Number(JSON.parse(localStorage.getItem("mootrics-best") ?? "{}")[login]) || 0; } catch { return 0; } },
+  keep(login, score) { try { localStorage.setItem("mootrics-best", JSON.stringify({ ...JSON.parse(localStorage.getItem("mootrics-best") ?? "{}"), [login]: score })); } catch { /* a private window plays without a memory */ } },
+};
+
+/** A theme with drawing code of its own plays in it too. */
+const PLACES = { observatory: Observatory };
+const place = (canvas, options) => new (PLACES[options.theme.name] ?? Scene)(canvas, options);
+
+let game = null;
+
+/**
+ * Opens the game on a field. `field` is a model from buildModel, `real` says whether it is somebody's,
+ * `look` is what the address keeps, and `beat` is a score somebody sent along.
+ */
+export function play({ model, real, look, mode, beat = 0, onLeave }) {
+  if (game) return;
+  const theme = resolveTheme(look.theme, mode);
+  const field = plant(model);
+  const scene = place(canvas, { theme, animal: look.animal, model, field, calm: calm.matches });
+  scene.beat = Math.max(0, Math.min(beat, field.total - 1));
+  game = { field, scene, look, mode, real, theme, onLeave, beat: scene.beat, keys: new Set(), pointer: null, mouse: null, last: 0, owed: 0, freeze: 0, paused: false };
+  if (!dialog.open) dialog.showModal();
+  document.documentElement.classList.add("playing");
+  fit();
+  start();
+  game.frame = requestAnimationFrame(tick);
+}
+
+function start() {
+  Object.assign(game, { round: newRound(game.field), pointer: null, owed: 0, freeze: 0, paused: false, ended: false, beaming: false, ahead: false });
+  game.keys.clear();
+  game.scene.reset();
+  $("#ending").hidden = true;
+  canvas.focus();
+  invite();
+}
+
+/** How to play, in the bar, until the player does it. */
+function invite() {
+  const touch = coarse.matches;
+  game.scene.hint = touch;
+  const how = touch ? "Touch and hold" : "Arrows or mouse to fly. Hold space or click to beam.";
+  game.scene.tell(how, { for: Infinity });
+  announce(touch ? "Touch an animal and hold to beam it up. The clock starts with your first beam." : "Left and right arrows fly, hold space to beam. The clock starts with your first beam.");
+}
+
+const announce = (text) => { $("#game-status").textContent = text; };
+
+function fit() {
+  const { clientWidth, clientHeight } = dialog;
+  game.scene.resize(clientWidth, clientHeight, devicePixelRatio || 1);
+  dialog.style.setProperty("--hud", `${HUD * game.scene.css}px`);
+  dialog.style.setProperty("--below", `${Math.max(game.scene.below, 0) * game.scene.css}px`);
+  dialog.classList.toggle("tall", Boolean(game.scene.map));
+}
+
+// --- one clock ------------------------------------------------------------------------------------
+function tick(now) {
+  if (!game) return;
+  game.frame = requestAnimationFrame(tick);
+  // A slow frame slows the round down. It never makes the ship jump.
+  const dt = Math.min((now - (game.last || now)) / 1000, 0.1);
+  game.last = now;
+  if (game.paused) return;
+  const { round, scene } = game;
+  game.freeze = Math.max(0, game.freeze - dt);
+  if (game.freeze === 0) {
+    game.owed += dt;
+    while (game.owed >= TICK) {
+      game.owed -= TICK;
+      step(round, input(round), TICK);
+      if (round.events.length) hear(round);
+    }
+  }
+  scene.update(round, dt);
+  scene.draw(round, now / 1000);
+}
+
+function hear(round) {
+  const { scene } = game;
+  scene.hear(round);
+  for (const e of round.events) {
+    // Time stands still for a blink when the dog closes its teeth, on something or on nothing.
+    if (!calm.matches && e.type === "bite") game.freeze = 0.1;
+    if (!calm.matches && e.type === "close") game.freeze = 0.05;
+    if (e.type === "go") { scene.hint = false; announce(""); }
+    if (e.type === "hurry") announce("Ten seconds left.");
+    if (e.type === "taken" && scene.beat && round.taken > scene.beat && !game.ahead) { game.ahead = true; scene.tell("You are ahead", { loud: true }); }
+    if (e.type === "over" && !game.ended) { game.ended = true; const mine = round; setTimeout(() => { if (game?.round === mine) end(); }, calm.matches ? 300 : 900); }
+  }
+}
+
+// --- hands ---------------------------------------------------------------------------------------------
+function input(round) {
+  const { keys, pointer, mouse } = game;
+  const steer = [...keys].reduce((sum, code) => sum + (STEER[code] ?? 0), 0);
+  const held = [...keys].some((code) => BEAM.has(code));
+  if (steer || held) { game.mouse = null; return { steer: Math.sign(steer), aim: null, beam: held }; }
+  if (pointer) {
+    const aim = pointer.strip ? animalAt(round, game.scene.locate(pointer.x, pointer.y).x) : pointer.from + (pointer.x - pointer.start) / game.scene.css * 1.3;
+    game.beaming = thumb(round, aim, game.beaming);
+    return { aim, beam: game.beaming };
+  }
+  if (mouse) return { aim: game.scene.locate(mouse.x, mouse.y).x, beam: mouse.down };
+  return { steer: 0, aim: null, beam: false };
+}
+
+const spot = (e) => { const box = canvas.getBoundingClientRect(); return { x: e.clientX - box.left, y: e.clientY - box.top }; };
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (!game || resume()) return;
+  e.preventDefault();
+  canvas.focus();
+  if (e.pointerType === "mouse") { if (e.button === 0) { canvas.setPointerCapture(e.pointerId); game.mouse = { ...spot(e), down: true }; } return; }
+  if (game.pointer) return;
+  canvas.setPointerCapture(e.pointerId);
+  const at = spot(e);
+  const { strip, x } = game.scene.locate(at.x, at.y);
+  // Touching an animal means that animal, wherever the view goes while the ship is on its way.
+  game.pointer = { id: e.pointerId, ...at, start: at.x, strip, from: animalAt(game.round, x) };
+  game.beaming = false;
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!game) return;
+  if (e.pointerType === "mouse") { game.mouse = { ...spot(e), down: Boolean(e.buttons & 1) }; return; }
+  if (game.pointer?.id === e.pointerId) Object.assign(game.pointer, spot(e));
+});
+for (const type of ["pointerup", "pointercancel"]) {
+  canvas.addEventListener(type, (e) => {
+    if (!game) return;
+    if (e.pointerType === "mouse") { if (game.mouse) game.mouse.down = false; return; }
+    if (game.pointer?.id === e.pointerId) { game.pointer = null; game.beaming = false; }
+  });
+}
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+dialog.addEventListener("keydown", (e) => {
+  if (!game || e.target.closest("button") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!(e.code in STEER) && !BEAM.has(e.code) && e.code !== "KeyP") return;
+  e.preventDefault();
+  if (game.paused) { if (!e.repeat) resume(); return; }
+  if (e.code === "KeyP") return pause();
+  game.keys.add(e.code);
+});
+addEventListener("keyup", (e) => game?.keys.delete(e.code));
+
+// --- leaving it for a moment, or for good -------------------------------------------------------------------
+function pause() {
+  if (!game || game.paused || game.round.phase === "over") return;
+  game.paused = true;
+  game.keys.clear();
+  game.pointer = null;
+  if (game.mouse) game.mouse.down = false;
+  game.news = game.scene.news;
+  game.scene.tell(coarse.matches ? "Paused. Touch to go on" : "Paused. Press P to go on", { for: Infinity });
+  game.scene.news.age = 1;
+  game.scene.draw(game.round, game.last / 1000);
+  announce("Paused.");
+}
+/** Whether this was the touch or key that ended a pause, which should not also fly the ship. */
+function resume() {
+  if (!game.paused) return false;
+  Object.assign(game, { paused: false, last: 0, owed: 0 });
+  game.scene.news = game.news;
+  announce("");
+  return true;
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+addEventListener("blur", pause);
+addEventListener("resize", () => { if (game) { fit(); game.scene.follow(game.round, 1); game.scene.draw(game.round, game.last / 1000); } });
+
+dialog.addEventListener("close", () => {
+  if (!game) return;
+  cancelAnimationFrame(game.frame);
+  const { onLeave } = game;
+  game = null;
+  document.documentElement.classList.remove("playing");
+  onLeave?.();
+});
+$("#leave").addEventListener("click", () => dialog.close());
+
+// --- how it went ---------------------------------------------------------------------------------------------
+function end() {
+  const { round, field, theme, real, beat } = game;
+  const score = round.taken;
+  const before = best.read(field.login);
+  if (real && score > before) best.keep(field.login, score);
+  const share = percent(round);
+  const digits = thousands(score);
+  $("#ending-score").innerHTML = theme.grass
+    ? `<svg viewBox="0 0 ${textWidth(digits, 2)} 10" shape-rendering="crispEdges" role="img" aria-label="${digits}">${pixelText(digits, 0, 0, { px: 2, fill: theme.accent })}</svg>`
+    : esc(digits);
+  $("#ending-line").textContent = `${score === 1 ? "contribution" : "contributions"} stolen from ${real ? field.login : "a made-up farm"}. That is ${share}% of the year.`;
+  const more = beat ? (score > beat ? `You beat the ${thousands(beat)} you were sent.` : `${thousands(beat + 1 - score)} short of beating the ${thousands(beat)} you were sent.`)
+    : before && score > before ? `Your best here. It was ${thousands(before)}.` : before > score ? `Your best here is ${thousands(before)}.` : "";
+  $("#ending-more").textContent = [rank(round, game.scene.voice.place), more].filter(Boolean).join(" ");
+  $("#yours").hidden = false;
+  $("#ending").hidden = false;
+  announce(`${digits} ${$("#ending-line").textContent} ${$("#ending-more").textContent}`);
+  $("#again").focus({ preventScroll: true });
+}
+
+$("#again").addEventListener("click", start);
+$("#yours").addEventListener("click", () => { const { onLeave } = game; game.onLeave = () => onLeave?.({ yours: true }); dialog.close(); });
+
+async function answer(button, work, sorry) {
+  const label = button.dataset.label ??= button.textContent;
+  button.disabled = true;
+  try { const done = await work(); if (done) button.textContent = done; } catch { button.textContent = sorry; }
+  button.disabled = false;
+  setTimeout(() => { button.textContent = label; }, 1800);
+}
+$("#dare").addEventListener("click", (e) => {
+  const { round, field, look, real } = game;
+  const login = real ? field.login : "";
+  answer(e.currentTarget, () => send({ text: boast(round.taken, login), url: challengeUrl(login, look, round.taken, location.origin + location.pathname) }), "Not allowed here");
+});
+$("#keep").addEventListener("click", (e) => {
+  const { round, field, theme, real, look } = game;
+  answer(e.currentTarget, async () => {
+    const photo = document.createElement("canvas");
+    place(photo, { theme, animal: look.animal, model: game.scene.model, field, calm: true }).photograph(round);
+    const who = real ? field.login : "a made-up farm";
+    const words = { theme, title: `${thousands(round.taken)} stolen from ${who}`, line: `${percent(round)}% of the year in ${RULES.seconds} seconds`, call: "Beat me at" };
+    download(await paintCard(words, [photo]), `mootrics-${real ? field.login : "sample"}-${round.taken}.png`);
+    return "Saved";
+  }, "Did not work");
+});
