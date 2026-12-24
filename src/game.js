@@ -13,15 +13,15 @@ export const RULES = {
   seconds: 45,
   /** With this much left the dog is wide awake. */
   hurry: 10,
-  herd: 34,
+  herd: 36,
   /** From the hatch down to the first row of the field. */
   sky: 190,
   /** The ship. `grip` is how fast it takes a new speed: at 11 it has two thirds of it in a tenth of a second. */
   speed: 430, hauling: 165, burden: 0.12, grip: 11,
   /** The beam reaches `hold` to each side. An animal that swings further out than `slip` falls. */
-  hold: 28, slip: 32, string: 48, drag: 2.6, charge: 0.12, jam: 1.2, lift: 560, crowd: 1.6,
+  hold: 23, slip: 30, string: 48, drag: 2.6, charge: 0.12, jam: 1.2, lift: 640, crowd: 1.2,
   /** The dog leaps this high. `gap` is how close to the beam it has to be, and `crouch` the warning it gives. */
-  reach: 56, gap: 24, crouch: 0.3, air: 0.42, run: 125, trot: 50, awake: 1.25, proud: 1.3,
+  reach: 56, gap: 24, crouch: 0.3, air: 0.42, run: 155, trot: 65, awake: 1.25, proud: 1.3,
 };
 
 /** One field for everybody: the same year on a phone and on a desktop, or a score would mean nothing. */
@@ -77,8 +77,8 @@ export function newRound(field) {
   const herd = field.herd.map((h) => ({
     x: h.col * CELL + TILE / 2, u: 0, row: h.row, alt: 0, v: 0, t: 0, state: "graze",
     count: h.count, date: h.date,
-    /** The more of the year it carries, the harder it is to lift. */
-    mass: 1 + 1.1 * (h.count / most), prize: h.count === most,
+    /** The more of the year it carries, next to the rest of the herd, the harder it is to lift. Most of them are light. */
+    mass: 1 + 1.1 * (field.herd.filter((o) => o.count < h.count).length / field.herd.length) ** 2, prize: h.count === most,
     flip: rand() > 0.5, beat: rand(),
   }));
   const start = herd.length ? herd[Math.floor(herd.length * 0.3)].x : field.width / 2;
@@ -126,7 +126,7 @@ export function step(round, input, dt = 1 / 120) {
   round.events.length = 0;
   const say = (type, more) => round.events.push({ type, ...more });
   round.clock += dt;
-  if (round.phase === "over") return round;
+  if (round.phase === "over") { ship.power = Math.max(0, ship.power - dt / 0.2); return round; }
   // Flying costs nothing. The clock starts with the first beam.
   if (round.phase === "ready" && input.beam) { round.phase = "play"; say("go"); }
 

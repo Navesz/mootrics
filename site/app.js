@@ -191,10 +191,11 @@ function open() {
   const bare = state.raw.days.every((d) => d.count === 0);
   if (bare) say("There is nothing to steal in this field, so you are flying over a made-up one.");
   play({
-    model: buildModel(bare ? sampleProfile() : state.raw), real: state.login !== "" && !bare, look: { theme: state.theme, animal: state.animal }, mode: state.mode, beat: dare,
+    model: buildModel(bare ? sampleProfile() : state.raw), real: state.login !== "" && !bare, own: state.login !== "" && !state.guest, look: { theme: state.theme, animal: state.animal }, mode: state.mode, beat: dare,
     onLeave({ yours } = {}) {
       if (!yours) return $("#play").focus();
       dare = 0;
+      playNow = true;
       greet();
       code();
       $("#login").focus();
@@ -237,10 +238,15 @@ async function show(login, { guest = false } = {}) {
     if (playNow) open();
     playNow = false;
   } catch (error) {
-    playNow = false;
     if (mine !== turn) return;
-    if (!state.login) { state.guest = false; greet(); }
-    say(error.name === "TimeoutError" || error instanceof TypeError ? "Could not reach the contribution service. Check your connection and try again." : error.message, true);
+    playNow = false;
+    const away = error.name === "TimeoutError" || error instanceof TypeError ? "Could not reach the contribution service. Check your connection and try again." : error.message;
+    if (state.login) return say(away, true);
+    // Nobody's field is on screen, so nobody's score is either.
+    Object.assign(state, { guest: false });
+    dare = 0;
+    greet();
+    say(`${away} The field below is made up, and you can still fly over it.`, true);
   } finally {
     if (mine === turn) $("#preview").classList.remove("busy");
   }

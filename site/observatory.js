@@ -115,17 +115,17 @@ export class Observatory extends Scene {
     light.addColorStop(1, `${t.accent}14`);
     pen.fillStyle = light;
     pen.beginPath();
-    pen.moveTo(ship.x - 12, hatch); pen.lineTo(ship.x + 12, hatch); pen.lineTo(ship.x + 31, hatch + deep); pen.lineTo(ship.x - 31, hatch + deep);
+    pen.moveTo(ship.x - 12, hatch); pen.lineTo(ship.x + 12, hatch); pen.lineTo(ship.x + 26, hatch + deep); pen.lineTo(ship.x - 26, hatch + deep);
     pen.fill();
     pen.strokeStyle = t.accent;
     pen.lineWidth = 0.8;
-    for (const side of [-1, 1]) { pen.globalAlpha = 0.5; pen.beginPath(); pen.moveTo(ship.x + side * 12, hatch); pen.lineTo(ship.x + side * 31, hatch + deep); pen.stroke(); }
+    for (const side of [-1, 1]) { pen.globalAlpha = 0.5; pen.beginPath(); pen.moveTo(ship.x + side * 12, hatch); pen.lineTo(ship.x + side * 26, hatch + deep); pen.stroke(); }
     for (let i = 0; i < 4 && !this.calm; i++) {
       const k = (this.age * 0.9 + i / 4) % 1;
       const y = deep * (1 - k);
       pen.globalAlpha = 0.6 * k;
       pen.beginPath();
-      pen.ellipse(ship.x, hatch + y, 12 + (y / (this.rise + FIELD)) * 19, 2.4, 0, 0, TURN);
+      pen.ellipse(ship.x, hatch + y, 12 + (y / (this.rise + FIELD)) * 14, 2.4, 0, 0, TURN);
       pen.stroke();
     }
     pen.globalAlpha = 1;

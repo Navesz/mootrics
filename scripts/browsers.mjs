@@ -150,8 +150,10 @@ test("people who ask for less motion get a still picture", async () => {
 const { days } = sampleProfile();
 const repo = (name, branch = "main") => ({ name, fork: false, stargazers_count: 3, pushed_at: "2026-12-19T00:00:00Z", size: 40, language: "Go", default_branch: branch });
 const PEOPLE = { Platane: [repo("snake"), repo("platane", "master")], fresh: [repo("notes")], octofarmer: [repo("octofarmer")] };
-async function answer(route) {
+/** `down` is a day on which the calendar service is not there. */
+async function answer(route, { down = false } = {}) {
   const { hostname, pathname } = new URL(route.request().url());
+  if (down && hostname === "github-contributions-api.jogruber.de") return route.abort();
   const send = (body, status = 200) => route.fulfill({ status, json: body, headers: { "access-control-allow-origin": "*" } });
   const login = Object.keys(PEOPLE).find((p) => pathname.split("/").includes(p));
   if (hostname === "github-contributions-api.jogruber.de" && login) return send({ total: { lastYear: 853 }, contributions: days });
@@ -160,7 +162,212 @@ async function answer(route) {
   throw new Error(`nobody expected a request to ${hostname}`);
 }
 
+/** A page of the playground that answers its two services from here and notes everything that goes wrong. */
+async function visit(engine, address, { down, ...options } = {}) {
+  const context = await browsers[engine].newContext(options);
+  const page = await context.newPage();
+  const problems = [];
+  page.on("console", (m) => m.type() === "error" && !(down && /ERR_FAILED|NetworkError|CORS|access control/i.test(m.text())) && problems.push(m.text()));
+  page.on("pageerror", (e) => problems.push(String(e)));
+  await page.route((url) => url.protocol.startsWith("http") && url.hostname !== "localhost", (route) => answer(route, { down }).catch((e) => { problems.push(e.message); return route.abort(); }));
+  await page.addInitScript(() => {
+    // A canvas ignores a colour it does not know and paints with the last one, so a missing colour would go unseen.
+    for (const name of ["fillStyle", "strokeStyle"]) {
+      const { set, get } = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, name);
+      Object.defineProperty(CanvasRenderingContext2D.prototype, name, { get, set(value) { if (value === undefined || /undefined|NaN/.test(value)) throw new Error(`${name} is ${value}`); set.call(this, value); } });
+    }
+    // Where a link goes, without a clipboard or a phone to look at.
+    window.sent = [];
+    navigator.share = async ({ text, url }) => { window.sent.push(`${text} ${url}`); };
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text) => { window.sent.push(text); } } });
+    // Events made by hand have no pointer a browser could capture.
+    Element.prototype.setPointerCapture = () => {};
+  });
+  await page.goto(`http://localhost:8798/${address}`);
+  return { context, page, problems };
+}
+/** The size of a saved PNG, and how many colours it has when Chromium looks at it. */
+async function inspect(download) {
+  const png = readFileSync(await download.path());
+  assert.equal(png.toString("latin1", 1, 4), "PNG");
+  const page = await browsers.chromium.newPage();
+  const colours = await page.evaluate(async (url) => {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+    const pen = canvas.getContext("2d");
+    pen.drawImage(image, 0, 0);
+    // One row through the title, one through the picture, one through the address.
+    return [130, 700, image.height - 105].map((y) => new Set(new Uint32Array(pen.getImageData(0, y, image.width, 1).data.buffer)).size);
+  }, `data:image/png;base64,${png.toString("base64")}`);
+  await page.close();
+  return { name: download.suggestedFilename(), width: png.readUInt32BE(16), height: png.readUInt32BE(20), colours };
+}
+const press = async (page, button) => { const [download] = await Promise.all([page.waitForEvent("download"), page.click(button)]); return inspect(download); };
+const finger = (page) => (type, x, y) => page.evaluate(([kind, clientX, clientY]) => document.querySelector("#pasture").dispatchEvent(new PointerEvent(kind, {
+  pointerId: 7, pointerType: "touch", clientX, clientY, bubbles: true, cancelable: true, button: kind === "pointermove" ? -1 : 0, buttons: kind === "pointerup" ? 0 : 1,
+})), [type, x, y]);
+
 for (const engine of ENGINES) {
+  test(`a picture of a field can be saved and its link passed on in ${engine}`, async () => {
+    const { context, page, problems } = await visit(engine, "?u=octofarmer&theme=mars", { viewport: { width: 390, height: 844 } });
+    try {
+      await page.waitForFunction(() => /grass/.test(document.querySelector("#status").textContent));
+      for (const [chips, height] of [[[], 1260], [["Languages", "Weeks"], 1700]]) {
+        for (const chip of chips) await page.locator("label.chip", { hasText: chip }).click();
+        const saved = await press(page, "#save-picture");
+        assert.equal(saved.name, "mootrics-octofarmer.png");
+        assert.equal(saved.width, 2400);
+        assert.ok(saved.height >= height, String(saved.height));
+        saved.colours.forEach((n, i) => assert.ok(n > 1, `row ${i} is blank`));
+      }
+      await page.click("#copy-link");
+      await page.waitForFunction(() => window.sent.length === 1);
+      assert.match((await page.evaluate(() => window.sent))[0], /\?u=octofarmer&theme=mars&panels=/);
+      assert.deepEqual(problems, []);
+    } finally { await context.close(); }
+  });
+
+  for (const [hands, viewport] of [["the keyboard", { width: 1440, height: 900 }], ["one finger", { width: 390, height: 844 }]]) {
+    test(`a round can be played from start to end with ${hands} in ${engine}`, async (t) => {
+      const touch = hands === "one finger";
+      const { context, page, problems } = await visit(engine, "favicon.svg", { viewport, hasTouch: touch });
+      const shot = (name) => page.screenshot({ path: `${shots}/game-${engine}-${touch ? "touch" : "keys"}-${name}.png` });
+      const note = () => page.textContent("#game-status");
+      try {
+        // The page's own clock is wound by hand from here on, so 45 seconds take as long as they take to draw.
+        await page.clock.install({ time: now });
+        await page.goto("http://localhost:8798/?u=octofarmer&animal=pig&beat=9");
+        await page.waitForSelector("#game[open]");
+        assert.match(await page.textContent("h1"), /Somebody stole 9 contributions from octofarmer\. Take more\./);
+        await page.clock.runFor(300);
+        assert.match(await note(), /The clock starts with your first beam/);
+        await shot("start");
+        const touches = finger(page);
+        for (let i = 0; i < 40 && await page.isHidden("#ending"); i++) {
+          if (touch) {
+            // Every third time on the small year under the field, which reaches all of it.
+            const [x, y] = [viewport.width * [0.2, 0.7, 0.5, 0.85, 0.35][i % 5], viewport.height * (i % 3 === 2 ? 0.82 : 0.62)];
+            await touches("pointerdown", x, y);
+            await page.clock.runFor(2600);
+            await touches("pointerup", x, y);
+            await page.clock.runFor(100);
+          } else {
+            const way = Math.floor(i / 3) % 2 ? "ArrowLeft" : "ArrowRight";
+            await page.keyboard.down(way);
+            await page.clock.runFor(500);
+            await page.keyboard.up(way);
+            await page.keyboard.down("Space");
+            await page.clock.runFor(2200);
+            // Still held when the round is over, the way an excited thumb would.
+            if (await page.isHidden("#ending")) await page.keyboard.up("Space");
+          }
+          if (i === 3) {
+            await shot("middle");
+            await page.evaluate(() => dispatchEvent(new Event("blur")));
+            assert.equal(await note(), "Paused.");
+            const still = await page.evaluate(() => document.querySelector("#pasture").toDataURL());
+            await page.clock.runFor(5000);
+            assert.equal(await page.evaluate(() => document.querySelector("#pasture").toDataURL()), still, "it plays on while paused");
+            if (touch) { await touches("pointerdown", 100, 400); await touches("pointerup", 100, 400); } else await page.keyboard.press("p");
+            assert.equal(await note(), "");
+          }
+        }
+        assert.ok(await page.isVisible("#ending"), "the round never ended");
+        await page.keyboard.up("Space");
+        assert.ok(await page.isVisible("#ending"), "letting go of the space bar started another round");
+        await page.clock.runFor(1500);
+        const focus = await page.evaluate(() => [document.activeElement.id, matchMedia("(pointer: coarse)").matches ? "ending" : "again"]);
+        assert.equal(focus[0], focus[1]);
+        await shot("end");
+        const score = Number((await page.getAttribute("#ending-score svg", "aria-label")).replace(",", ""));
+        assert.ok(score > 0, "forty tries and nothing taken");
+        assert.match(await page.textContent("#ending-line"), /stolen from octofarmer\. That is \d+% of the year\./);
+        assert.match(await page.textContent("#ending-more"), score > 9 ? /You beat the 9 you were sent/ : /short of beating the 9/);
+        t.diagnostic(`${engine}, ${hands}: ${score} of 853`);
+
+        const saved = await press(page, "#keep");
+        assert.equal(saved.name, `mootrics-octofarmer-${score}.png`);
+        assert.equal(saved.width, 2400);
+        saved.colours.forEach((n, i) => assert.ok(n > 1, `row ${i} of the picture is blank`));
+        await page.click("#dare");
+        await page.waitForFunction(() => window.sent.length === 1);
+        assert.equal((await page.evaluate(() => window.sent))[0], `I stole ${score} contributions from octofarmer. Beat me: http://localhost:8798/?u=octofarmer&animal=pig&beat=${score}`);
+
+        // Another go, and out of it with the key every dialog has.
+        await page.click("#again");
+        assert.ok(await page.isHidden("#ending"));
+        await page.keyboard.press("Escape");
+        await page.waitForSelector("#game", { state: "hidden" });
+        assert.equal(await page.evaluate(() => document.activeElement.id), "play");
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page scrolls sideways");
+        assert.deepEqual(problems, []);
+      } catch (error) {
+        await shot("failed");
+        throw error;
+      } finally { await context.close(); }
+    });
+  }
+
+  test(`with the calendar service away there is still a field to fly over in ${engine}`, async () => {
+    const { context, page, problems } = await visit(engine, "?u=octofarmer&beat=50", { viewport: { width: 1440, height: 900 }, down: true });
+    try {
+      await page.waitForFunction(() => /made up, and you can still fly over it/.test(document.querySelector("#status").textContent));
+      assert.ok(await page.isHidden("#game"), "a dare opened on a field it was not about");
+      assert.match(await page.textContent("h1"), /Something is stealing the cows/);
+      await page.click("#play");
+      await page.waitForSelector("#game[open]");
+      await page.click("#leave");
+      await page.waitForSelector("#game", { state: "hidden" });
+      assert.deepEqual(problems, []);
+    } finally { await context.close(); }
+  });
+
+  test(`every theme draws the game in colours it has in ${engine}`, async () => {
+    const { context, page, problems } = await visit(engine, "", { viewport: { width: 800, height: 600 } });
+    try {
+      const plain = await page.evaluate(async () => {
+        const [{ Scene }, { Observatory }, game, { buildModel, sampleProfile, THEMES }, { resolveTheme }, { ANIMALS }] = await Promise.all(
+          ["/scene.js", "/observatory.js", "/src/game.js", "/src/index.js", "/src/themes.js", "/src/sprites.js"].map((file) => import(file)));
+        const model = buildModel(sampleProfile());
+        const field = game.plant(model);
+        const poor = [];
+        const themes = Object.keys(THEMES);
+        const canvas = document.createElement("canvas");
+        const colours = () => new Set(new Uint32Array(canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data.buffer)).size;
+        for (const [i, name] of themes.entries()) for (const mode of ["dark", "light"]) for (const calm of [false, true]) {
+          const animal = Object.keys(ANIMALS)[(i + (mode === "dark" ? 0 : 1)) % 4];
+          const scene = new (name === "observatory" ? Observatory : Scene)(canvas, { theme: resolveTheme(name, mode), animal, model, field, calm });
+          scene.hint = true;
+          const round = game.newRound(field);
+          for (const [w, h] of [[1000, 640], [390, 844], [844, 390]]) {
+            scene.resize(w, h);
+            scene.update(round, 0.1);
+            scene.draw(round, 1);
+            const one = canvas.toDataURL();
+            scene.draw(round, 2.4);
+            // Before the first beam nothing has to move, so for somebody who asked for that nothing does.
+            if ((canvas.toDataURL() === one) !== calm) poor.push(`${name} ${mode} ${w}: ${calm ? "moves" : "does not move"}`);
+            if (colours() < 12) poor.push(`${name} ${mode} ${w}: ${colours()} colours`);
+          }
+          // Something in the beam, the dog in the air, the end, the way back and the photograph.
+          for (let n = 0; n < 120 * 62; n++) {
+            const steer = Math.floor(n / 300) % 2 ? 1 : 0;
+            game.step(round, { steer, beam: !steer });
+            scene.hear(round);
+            if (n % 60 === 0) { scene.update(round, 0.5); scene.draw(round, n / 120); }
+          }
+          scene.photograph(round);
+          if (colours() < 12) poor.push(`${name} ${mode}: the photograph has ${colours()} colours`);
+        }
+        return poor;
+      });
+      assert.deepEqual(plain, []);
+      assert.deepEqual(problems, []);
+    } finally { await context.close(); }
+  });
+
   for (const [screen, width, height] of [["desktop", 1440, 900], ["phone", 390, 844]]) {
     test(`the playground works in ${engine}, ${screen}`, async () => {
       const context = await browsers[engine].newContext({ viewport: { width, height } });

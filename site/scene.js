@@ -435,7 +435,7 @@ export class Scene {
     const dim = t.id === "dark" ? 1 : 1.7;
     const steps = Math.ceil(deep / 8);
     for (let i = 0; i < steps; i++) {
-      const half = 14 + Math.round((i / full * 8) * 9) * PX;
+      const half = 14 + Math.round((i / full * 8) * 6) * PX;
       const h = Math.min(8, deep - i * 8);
       this.box(t.beam, x - half, hatch + i * 8, half * 2, h, 0.17 * dim);
       this.box(t.beam, x - half + 8, hatch + i * 8, half * 2 - 16, h, 0.2 * dim);
@@ -443,7 +443,7 @@ export class Scene {
     for (let i = 0; i < 4 && !this.calm; i++) {
       const k = (now * 0.9 + i / 4) % 1;
       const y = deep * (1 - k);
-      const half = 14 + (y / full) * 18;
+      const half = 14 + (y / full) * 12;
       this.box(t.beam, x - half, hatch + this.snap(y), half * 2, PX, 0.55 * k * ship.power);
     }
   }

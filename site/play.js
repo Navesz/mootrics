@@ -31,18 +31,19 @@ const place = (canvas, options) => new (PLACES[options.theme.name] ?? Scene)(can
 let game = null;
 
 /**
- * Opens the game on a field. `field` is a model from buildModel, `real` says whether it is somebody's,
+ * Opens the game on a year. `real` says whether it is somebody's and `own` whether it is the player's,
  * `look` is what the address keeps, and `beat` is a score somebody sent along.
  */
-export function play({ model, real, look, mode, beat = 0, onLeave }) {
+export function play({ model, real, own, look, mode, beat = 0, onLeave }) {
   if (game) return;
   const theme = resolveTheme(look.theme, mode);
   const field = plant(model);
   const scene = place(canvas, { theme, animal: look.animal, model, field, calm: calm.matches });
   scene.beat = Math.max(0, Math.min(beat, field.total - 1));
-  game = { field, scene, look, mode, real, theme, onLeave, beat: scene.beat, keys: new Set(), pointer: null, mouse: null, last: 0, owed: 0, freeze: 0, paused: false };
+  game = { field, scene, look, mode, real, theme, onLeave, beat: scene.beat, keys: new Set(), held: new Set(), pointer: null, mouse: null, last: 0, owed: 0, freeze: 0, paused: false };
   if (!dialog.open) dialog.showModal();
   document.documentElement.classList.add("playing");
+  $("#yours").textContent = own ? "Try a friend\u2019s" : "Play yours";
   fit();
   start();
   game.frame = requestAnimationFrame(tick);
@@ -117,7 +118,7 @@ function input(round) {
   const { keys, pointer, mouse } = game;
   const steer = [...keys].reduce((sum, code) => sum + (STEER[code] ?? 0), 0);
   const held = [...keys].some((code) => BEAM.has(code));
-  if (steer || held) { game.mouse = null; return { steer: Math.sign(steer), aim: null, beam: held }; }
+  if (steer || held) { game.mouse = null; game.typed = true; return { steer: Math.sign(steer), aim: null, beam: held }; }
   if (pointer) {
     const aim = pointer.strip ? animalAt(round, game.scene.locate(pointer.x, pointer.y).x) : pointer.from + (pointer.x - pointer.start) / game.scene.css * 1.3;
     game.beaming = thumb(round, aim, game.beaming);
@@ -144,7 +145,15 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 canvas.addEventListener("pointermove", (e) => {
   if (!game) return;
-  if (e.pointerType === "mouse") { game.mouse = { ...spot(e), down: Boolean(e.buttons & 1) }; return; }
+  if (e.pointerType === "mouse") {
+    const at = spot(e);
+    // A mouse that is only nudged does not take over from the arrow keys.
+    if (game.typed === true) game.typed = at;
+    if (game.typed && !e.buttons && Math.hypot(at.x - game.typed.x, at.y - game.typed.y) < 40) return;
+    game.typed = null;
+    game.mouse = { ...at, down: Boolean(e.buttons & 1) };
+    return;
+  }
   if (game.pointer?.id === e.pointerId) Object.assign(game.pointer, spot(e));
 });
 for (const type of ["pointerup", "pointercancel"]) {
@@ -157,6 +166,7 @@ for (const type of ["pointerup", "pointercancel"]) {
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
 dialog.addEventListener("keydown", (e) => {
+  game?.held.add(e.code);
   if (!game || e.target.closest("button") || e.ctrlKey || e.metaKey || e.altKey) return;
   if (!(e.code in STEER) && !BEAM.has(e.code) && e.code !== "KeyP") return;
   e.preventDefault();
@@ -164,13 +174,14 @@ dialog.addEventListener("keydown", (e) => {
   if (e.code === "KeyP") return pause();
   game.keys.add(e.code);
 });
-addEventListener("keyup", (e) => game?.keys.delete(e.code));
+addEventListener("keyup", (e) => { game?.keys.delete(e.code); game?.held.delete(e.code); });
 
 // --- leaving it for a moment, or for good -------------------------------------------------------------------
 function pause() {
   if (!game || game.paused || game.round.phase === "over") return;
   game.paused = true;
   game.keys.clear();
+  game.held.clear();
   game.pointer = null;
   if (game.mouse) game.mouse.down = false;
   game.news = game.scene.news;
@@ -216,10 +227,17 @@ function end() {
   const more = beat ? (score > beat ? `You beat the ${thousands(beat)} you were sent.` : `${thousands(beat + 1 - score)} short of beating the ${thousands(beat)} you were sent.`)
     : before && score > before ? `Your best here. It was ${thousands(before)}.` : before > score ? `Your best here is ${thousands(before)}.` : "";
   $("#ending-more").textContent = [rank(round, game.scene.voice.place), more].filter(Boolean).join(" ");
-  $("#yours").hidden = false;
   $("#ending").hidden = false;
   announce(`${digits} ${$("#ending-line").textContent} ${$("#ending-more").textContent}`);
-  $("#again").focus({ preventScroll: true });
+  // The bell often rings with the space bar down. A button that took the focus now would read that as "play again".
+  $("#ending").focus({ preventScroll: true });
+  const mine = round;
+  const ready = () => {
+    if (game?.round !== mine || document.activeElement !== $("#ending")) return;
+    if (game.held.size) return setTimeout(ready, 150);
+    if (!coarse.matches) $("#again").focus({ preventScroll: true });
+  };
+  setTimeout(ready, 1000);
 }
 
 $("#again").addEventListener("click", start);
