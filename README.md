@@ -21,7 +21,7 @@ It is one animated SVG for your GitHub profile README. A GitHub Action draws it 
 
 ## Fly the UFO yourself
 
-<a href="https://navesz.github.io/mootrics/?play=1"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/game-still.png"><img src="docs/img/game.gif" width="100%" alt="The game: a UFO lifts cows off a year of contributions while a dog chases the beam. When the time is up they all come back by parachute."></picture></a>
+<a href="https://navesz.github.io/mootrics/?play=1"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="docs/img/game-light.png"><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/game-dark.png"><img src="docs/img/game.gif" width="100%" alt="The game: a UFO lifts cows off a year of contributions while a dog chases the beam. When the time is up they all come back by parachute."></picture></a>
 
 Type anybody's username in the [playground](https://navesz.github.io/mootrics/) and you have 45 seconds to steal their year. The herd carries every contribution between its animals, the golden one carries the most, and the dog wants them all back. A full beam takes more at once and rises slower.
 

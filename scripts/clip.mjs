@@ -21,29 +21,32 @@ try {
   const page = await browser.newPage();
   await page.route("**/scripts/pilots.mjs", (route) => route.fulfill({ contentType: "text/javascript", body: readFileSync(`${root}/scripts/pilots.mjs`, "utf8") }));
   await page.goto("http://localhost:8799/");
-  const [still, ...frames] = (await page.evaluate(async ([seed, rate, takes, pose]) => {
+  const [light, dark, ...frames] = (await page.evaluate(async ([seed, rate, takes, pose]) => {
     const [{ Scene }, game, { buildModel, sampleProfile }, { resolveTheme }, { practised }] = await Promise.all(
       ["/scene.js", "/src/game.js", "/src/index.js", "/src/themes.js", "/scripts/pilots.mjs"].map((file) => import(file)));
     const model = buildModel(sampleProfile());
     const field = game.plant(model);
-    const canvas = document.createElement("canvas");
-    const scene = new Scene(canvas, { theme: resolveTheme("pasture", "dark"), animal: "cow", model, field });
-    scene.resize(896, 420);
+    const [scene, day] = ["dark", "light"].map((mode) => {
+      const scene = new Scene(document.createElement("canvas"), { theme: resolveTheme("pasture", mode), animal: "cow", model, field });
+      scene.resize(896, 420);
+      return scene;
+    });
+    const shoot = (scene, t) => { scene.draw(round, t); return scene.canvas.toDataURL("image/png"); };
     const round = game.newRound(field);
     const pilot = practised(seed);
     const pictures = [];
     for (let n = 0; n <= takes.at(-1)[1] * rate; n++) {
-      for (let i = 0; i < 120 / rate; i++) { game.step(round, pilot(round)); if (round.events.length) scene.hear(round); }
-      scene.update(round, 1 / rate);
+      for (let i = 0; i < 120 / rate; i++) { game.step(round, pilot(round)); if (round.events.length) for (const s of [scene, day]) s.hear(round); }
+      for (const s of [scene, day]) s.update(round, 1 / rate);
       const t = n / rate;
       if (!takes.some(([from, to]) => t >= from && t < to)) continue;
-      scene.draw(round, t);
-      pictures.push(canvas.toDataURL("image/png"));
-      if (n === Math.round(pose * rate)) pictures.unshift(pictures.at(-1));
+      pictures.push(shoot(scene, t));
+      if (n === Math.round(pose * rate)) pictures.unshift(shoot(day, t), pictures.at(-1));
     }
     return pictures;
   }, [seed, rate, takes, pose])).map((url) => Buffer.from(url.split(",")[1], "base64"));
-  writeFileSync(`${root}/docs/img/game-still.png`, still);
+  writeFileSync(`${root}/docs/img/game-dark.png`, dark);
+  writeFileSync(`${root}/docs/img/game-light.png`, light);
   const { status, stderr } = spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "image2pipe", "-framerate", String(rate), "-i", "-",
     "-filter_complex", "split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle", "-loop", "0", `${root}/docs/img/game.gif`], { input: Buffer.concat(frames) });
   if (status !== 0) throw new Error(`ffmpeg: ${stderr}`);

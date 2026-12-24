@@ -53,7 +53,7 @@ export class Scene {
 
   /** `calm` is for people who ask for less motion: nothing shakes, blinks or drifts. */
   constructor(canvas, { theme, animal, model, field, calm = false }) {
-    Object.assign(this, { canvas, t: theme, model, field, calm, animalId: animal });
+    Object.assign(this, { canvas, t: theme, model, field, calm, animalId: animal, rand: mulberry32(5) });
     this.pen = canvas.getContext("2d");
     this.letters = new Map();
     /** From the hatch down to the field. A photograph has less sky. */
@@ -273,7 +273,7 @@ export class Scene {
     if (this.calm) return;
     const { t } = this;
     for (let i = 0; i < n; i++) {
-      this.bits.push({ x: x + (Math.random() - 0.5) * 26, y: row * CELL + TILE - 2, u: (Math.random() - 0.5) * 90, v: -30 - Math.random() * 80, age: 0, life: 0.35 + Math.random() * 0.25, color: i % 2 ? t.blade[2] : t.tuft[1] });
+      this.bits.push({ x: x + (this.rand() - 0.5) * 26, y: row * CELL + TILE - 2, u: (this.rand() - 0.5) * 90, v: -30 - this.rand() * 80, age: 0, life: 0.35 + this.rand() * 0.25, color: i % 2 ? t.blade[2] : t.tuft[1] });
     }
   }
 
