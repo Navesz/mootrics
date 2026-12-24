@@ -11,13 +11,21 @@
 
 **Your contribution graph is a pasture. Something is stealing the cows.**
 
-[**See your own field**](https://navesz.github.io/mootrics/) · [Add it to your profile](#add-it-to-your-profile) · [Themes](#themes) · [Draw a new animal](CONTRIBUTING.md)
+[**See your own field**](https://navesz.github.io/mootrics/) · [Fly the UFO](https://navesz.github.io/mootrics/?play=1) · [Add it to your profile](#add-it-to-your-profile) · [Themes](#themes) · [Draw a new animal](CONTRIBUTING.md)
 
 </div>
 
 The greener the day, the taller the grass. Cows graze on your busiest days, a UFO takes them one by one and reads out what you did that day, and then they all come back by parachute.
 
 It is one animated SVG for your GitHub profile README. A GitHub Action draws it in your own repository, so there is no server that can go down and nothing to sign up for. Dark mode is night, light mode is a sunny day, and phones get their own close-up.
+
+## Fly the UFO yourself
+
+<a href="https://navesz.github.io/mootrics/?play=1"><picture><source media="(max-width: 600px) and (prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="docs/img/game-phone-light.png"><source media="(max-width: 600px) and (prefers-reduced-motion: reduce)" srcset="docs/img/game-phone-dark.png"><source media="(max-width: 600px)" srcset="docs/img/game-phone.gif"><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="docs/img/game-light.png"><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/game-dark.png"><img src="docs/img/game.gif" width="100%" alt="The game: a UFO lifts cows off a year of contributions while a dog chases the beam. When the time is up they all come back by parachute."></picture></a>
+
+Type anybody's username in the [playground](https://navesz.github.io/mootrics/) and you have 45 seconds to steal their year. The herd carries every contribution between its animals, the golden one carries the most, and the dog wants them all back. It is slower than you, so fly off when it has bitten. A full beam takes more at once and rises slower.
+
+Play with the arrow keys and space, a mouse, or one finger, in any theme. When the time is up you get a link that dares a friend to beat your score, and a picture to go with it.
 
 ## Add it to your profile
 
@@ -58,7 +66,7 @@ jobs:
 </a>
 ```
 
-Whoever clicks the picture lands on your field in the playground, with a box to type their own name. Used another theme? The playground writes the link for it.
+Whoever clicks the picture lands on your field in the playground, where they can rob it or type their own name. Used another theme? The playground writes the link for it.
 
 It draws as soon as you commit the workflow, then once a day. The images live on a branch called `mootrics` that always holds a single commit, so your history does not fill up with "update stats".
 

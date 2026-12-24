@@ -40,6 +40,10 @@ Themes live in [`src/themes.js`](src/themes.js): one set of colours for dark mod
 
 A theme can also bring its own drawing code. `observatory` does: it lists the images it has in `panels`, and [`src/panels/observatory.js`](src/panels/observatory.js) draws them.
 
+## Change the game
+
+The rules are in [`src/game.js`](src/game.js), which knows nothing about screens, and the drawing is in [`site/scene.js`](site/scene.js). It uses your animals and themes as they are. `npm test` flies a hundred rounds with the players in [`scripts/pilots.mjs`](scripts/pilots.mjs) and fails when a careless one takes much more or less than a third of the year. `node scripts/clip.mjs` films both clips in the README again, the wide one and the close-up for phones.
+
 ## Pull requests
 
 CI also opens the images and the playground in Chromium, Firefox and WebKit. The top of [`scripts/browsers.mjs`](scripts/browsers.mjs) says how to run that yourself, which you rarely need.

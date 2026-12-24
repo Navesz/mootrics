@@ -14,9 +14,11 @@ a { color: var(--accent); text-underline-offset: 3px; }
 h1 { font-size: clamp(28px, 4.7vw, 46px); line-height: 1.12; letter-spacing: -.02em; margin: 34px 0 24px; text-wrap: balance; overflow-wrap: anywhere; }
 h2 { font-size: 26px; letter-spacing: -.01em; margin: 0 0 8px; }
 form { display: flex; align-items: stretch; border: 2px solid var(--accent); max-width: 620px; }
-form:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+/* The box is one thing with a label, a field and a button in it, so the ring goes round all of it. */
+form:has(input:focus-visible) { outline: 3px solid var(--accent2); outline-offset: 2px; }
 form label { padding: 12px 0 12px 14px; color: var(--muted); font-family: var(--mono); font-size: 16px; }
-form input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: 16px var(--mono); padding: 12px 8px 12px 2px; outline: none; }
+form input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: 16px var(--mono); padding: 12px 8px 12px 2px; }
+form input:focus-visible { outline: none; }
 form input::placeholder { color: var(--muted); opacity: .75; }
 button { font: 600 16px var(--sans); background: var(--accent); color: var(--on-accent); border: 0; padding: 0 20px; cursor: pointer; }
 button:hover { filter: brightness(1.12); }
@@ -26,6 +28,11 @@ button:hover { filter: brightness(1.12); }
 #preview.busy { opacity: .45; }
 #preview.phone { max-width: 390px; margin-inline: auto; }
 #preview img { width: 100%; height: auto; display: block; }
+.hand { margin-top: 12px; }
+#play { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+#play svg { height: 21px; width: auto; }
+button.quiet { min-height: 44px; padding: 0 18px; border: 2px solid var(--line); background: none; color: var(--text); font-size: 15px; }
+button.quiet:hover { border-color: var(--muted); filter: none; }
 .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 40px; margin: 34px 0 60px; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 9px; font-weight: 600; font-size: 15px; }
@@ -63,7 +70,40 @@ li p { margin: 0 0 10px; max-width: 68ch; }
 pre { margin: 0; padding: 16px; border: 2px solid var(--line); font: 13.5px/1.55 var(--mono); overflow: auto; max-height: 340px; background: color-mix(in srgb, var(--sky1) 28%, var(--ui)); }
 footer { color: var(--muted); font-size: 14px; border-top: 2px solid var(--line); margin-top: 56px; padding: 22px 0 48px; }
 footer p { max-width: 80ch; margin: 0 0 8px; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+html.playing { overflow: hidden; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--ui); color: var(--text); overscroll-behavior: contain; }
+#pasture { display: block; width: 100%; height: 100%; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* As tall as a finger needs, with the cross on the line of the bar. */
+#leave { --bar: calc(var(--hud) - 3px); position: absolute; top: 0; right: 0; height: max(44px, var(--bar)); min-width: 48px; padding: calc((var(--bar) - 14px) / 2) 16px 0; display: grid; align-content: start; justify-items: center; background: none; color: var(--muted); }
+#leave:hover { color: var(--text); filter: none; }
+#leave svg { width: 14px; height: 14px; display: block; }
+#ending { position: absolute; inset: var(--hud) 0 0; display: flex; flex-direction: column; align-items: center; overflow-y: auto; pointer-events: none; outline: none; }
+#ending > div { pointer-events: auto; background: var(--ui); border: 2px solid var(--line); border-width: 0 2px; width: min(600px, 100%); padding: 22px 28px 0; text-align: center; animation: drop .28s cubic-bezier(.2,.8,.2,1); }
+#ending p { margin: 0; font-size: 17px; text-wrap: balance; overflow-wrap: anywhere; }
+#ending #ending-score { font: 700 72px/1 var(--mono); color: var(--accent); margin-bottom: 14px; }
+#ending-score svg { height: 64px; width: auto; max-width: 100%; display: block; margin: auto; }
+#ending #ending-more { color: var(--muted); font-size: 15px; margin-top: 4px; }
+#ending .next { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding-block: 20px 24px; border-bottom-width: 2px; }
+#ending .next button { min-height: 46px; padding: 0 10px; }
+#again { grid-column: 1 / -1; }
+.tall #ending { justify-content: space-between; }
+.tall #ending > div { padding-inline: 16px; border-inline: 0; }
+.tall #ending .result { padding-bottom: 20px; border-bottom-width: 2px; }
+.tall #ending .next { min-height: var(--below); align-content: center; border-top-width: 2px; border-bottom: 0; animation-name: rise; }
+/* A phone on its side: everything on two lines, and the field still in view. */
+@media (max-height: 440px) {
+  #ending > div { padding: 12px 16px 0; }
+  #ending #ending-score { font-size: 36px; margin-bottom: 8px; }
+  #ending-score svg { height: 32px; }
+  #ending .next { grid-template-columns: 1.3fr 1fr 1fr 1fr; padding-block: 12px 14px; }
+  #again { grid-column: auto; }
+}
+@keyframes drop { from { transform: translateY(-24px); opacity: 0; } }
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @media (max-width: 700px) {
+  .hand button { flex: 1; }
+  #play { flex-basis: 100%; justify-content: center; }
   .controls, .words { grid-template-columns: 1fr; }
   .words label + label { margin-top: 12px; }
   form { flex-wrap: wrap; }
@@ -72,4 +112,4 @@ footer p { max-width: 80ch; margin: 0 0 8px; }
   h1:not(.guest) br { display: none; }
   .code button { position: static; margin-bottom: 8px; padding: 10px 18px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

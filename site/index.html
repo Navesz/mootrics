@@ -30,6 +30,11 @@
 
   <section class="stage" aria-label="Preview">
     <div id="preview"></div>
+    <div class="row hand">
+      <button type="button" id="play"></button>
+      <button type="button" class="quiet" id="copy-link">Copy link</button>
+      <button type="button" class="quiet" id="save-picture">Save picture</button>
+    </div>
   </section>
 
   <section class="controls" aria-label="Customize">
@@ -67,6 +72,24 @@
     </ol>
   </section>
 </main>
+<dialog id="game" aria-label="The game">
+  <canvas id="pasture" tabindex="-1" role="img" aria-label="A UFO over a year of contributions, with a herd grazing on it and a dog that guards them"></canvas>
+  <button type="button" id="leave" aria-label="Leave the game"><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h1v1h1v1h1v1h1v-1h1v-1h1v-1h1v1h-1v1h-1v1h-1v1h1v1h1v1h1v1h-1v-1h-1v-1h-1v-1h-1v1h-1v1h-1v1h-1v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1z"/></svg></button>
+  <p id="game-status" class="unseen" role="status"></p>
+  <section id="ending" tabindex="-1" aria-label="How it went" hidden>
+    <div class="result">
+      <p id="ending-score"></p>
+      <p id="ending-line"></p>
+      <p id="ending-more"></p>
+    </div>
+    <div class="next">
+      <button type="button" id="again">Play again</button>
+      <button type="button" class="quiet" id="dare">Dare a friend</button>
+      <button type="button" class="quiet" id="keep">Save picture</button>
+      <button type="button" class="quiet" id="yours">Play yours</button>
+    </div>
+  </section>
+</dialog>
 <footer>
   <p>No server and no tracking: images are drawn by a GitHub Action in your own repository. This page reads public data from GitHub and from <a href="https://github.com/grubersjoe/github-contributions-api">github-contributions-api</a>, in your browser. Here languages are estimated from each repository's main one; the Action measures bytes.</p>
   <p>Apache-2.0. No cows were harmed. They all come back by parachute.</p>

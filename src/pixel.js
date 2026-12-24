@@ -100,7 +100,8 @@ export function fitText(text, maxWidth, px = P) {
   return `${out}\u2026`;
 }
 
-export function pixelText(text, x, y, { px = P, fill = "#fff", anchor = "start", shadow = null } = {}) {
+/** The strokes of a text as one path, for an SVG or a canvas. */
+export function textPath(text, x, y, { px = P, anchor = "start" } = {}) {
   const clean = toPixelText(text);
   const width = textWidth(clean, px);
   let cursor = anchor === "end" ? x - width : anchor === "middle" ? x - width / 2 : x;
@@ -119,6 +120,11 @@ export function pixelText(text, x, y, { px = P, fill = "#fff", anchor = "start",
     }
     cursor += (w + 1) * px;
   }
+  return d;
+}
+
+export function pixelText(text, x, y, { px = P, fill = "#fff", anchor = "start", shadow = null } = {}) {
+  const d = textPath(text, x, y, { px, anchor });
   const back = shadow ? `<path fill="${shadow}" d="${d}" transform="translate(${px} ${px})"/>` : "";
   return `${back}<path fill="${fill}" d="${d}"/>`;
 }
